@@ -10,24 +10,14 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           {/* Brand & Purpose */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl overflow-hidden border border-border bg-surface shrink-0 p-0.5">
-                <Image
-                  src="/logo.png"
-                  alt="PunarNova Logo"
-                  width={32}
-                  height={32}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div>
-                <span className="text-base font-bold font-heading text-heading tracking-tight block">
-                  Punar<span className="text-primary">Nova</span>
-                </span>
-                <span className="text-[10px] text-muted block">
-                  Reuse More. Waste Less.
-                </span>
-              </div>
+            <div className="inline-flex items-center px-3 py-1.5 rounded-xl overflow-hidden border border-border bg-[#06110A]">
+              <Image
+                src="/logo.png"
+                alt="PunarNova — Reuse More. Waste Less."
+                width={156}
+                height={48}
+                className="h-9 w-auto object-contain"
+              />
             </div>
             <p className="text-muted leading-relaxed text-xs">
               Student-focused second-hand educational marketplace. Buy, sell, and swap verified textbooks, calculators, and lab tools within your campus.

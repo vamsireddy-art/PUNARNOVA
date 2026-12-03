@@ -245,23 +245,15 @@ export default function SignUpPage() {
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex flex-col items-center group">
-            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-soft border border-border bg-surface-secondary p-1 mb-1 group-hover:scale-105 transition">
+            <div className="px-4 py-2 rounded-2xl overflow-hidden shadow-soft border border-border bg-[#06110A] mb-1 group-hover:scale-[1.02] transition">
               <Image
                 src="/logo.png"
-                alt="PunarNova Logo"
-                width={56}
-                height={56}
-                className="w-full h-full object-contain rounded-xl"
+                alt="PunarNova — Reuse More. Waste Less."
+                width={200}
+                height={60}
+                className="h-12 w-auto object-contain"
                 priority
               />
-            </div>
-            <div className="leading-tight">
-              <span className="text-xl font-bold font-heading tracking-tight text-heading">
-                Punar<span className="text-primary ml-0.5">Nova</span>
-              </span>
-              <span className="text-[10px] block text-muted font-medium tracking-wider uppercase">
-                Reuse More. Waste Less.
-              </span>
             </div>
           </Link>
           <h1 className="text-2xl font-bold font-heading text-heading">Create Student Account</h1>

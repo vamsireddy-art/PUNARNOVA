@@ -56,25 +56,28 @@ export function Sidebar() {
       }`}
     >
       {/* Brand Header */}
-      <div className="h-16 px-4 flex items-center justify-between border-b border-border">
-        <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl overflow-hidden bg-surface border border-border flex items-center justify-center shrink-0 p-0.5 shadow-xs">
-            <Image
-              src="/logo.png"
-              alt="PunarNova"
-              width={36}
-              height={36}
-              className="w-full h-full object-contain rounded-lg"
-            />
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <span className="text-base font-bold font-heading text-heading tracking-tight block truncate">
-                Punar<span className="text-primary">Nova</span>
-              </span>
-              <span className="text-[10px] text-muted font-medium block truncate">
-                Reuse More. Waste Less.
-              </span>
+      <div className="h-16 px-3.5 flex items-center justify-between border-b border-border">
+        <Link href="/" className="flex items-center gap-2 min-w-0">
+          {collapsed ? (
+            <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#06110A] border border-border flex items-center justify-center shrink-0 p-1 shadow-xs">
+              <Image
+                src="/logo.png"
+                alt="PunarNova"
+                width={40}
+                height={14}
+                className="w-full h-auto object-contain"
+              />
+            </div>
+          ) : (
+            <div className="h-10 px-2.5 py-1 rounded-xl overflow-hidden bg-[#06110A] border border-border flex items-center justify-center shrink-0 shadow-xs">
+              <Image
+                src="/logo.png"
+                alt="PunarNova — Reuse More. Waste Less."
+                width={150}
+                height={44}
+                className="h-8 w-auto object-contain"
+                priority
+              />
             </div>
           )}
         </Link>

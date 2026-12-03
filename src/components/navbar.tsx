@@ -119,19 +119,16 @@ export function Navbar() {
       {/* Left: Mobile Logo + Campus Selector */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Brand */}
-        <Link href="/" className="md:hidden flex items-center gap-2 shrink-0">
-          <div className="w-8 h-8 rounded-xl overflow-hidden border border-border bg-surface p-0.5">
+        <Link href="/" className="md:hidden flex items-center shrink-0">
+          <div className="h-9 px-2 py-1 rounded-xl overflow-hidden border border-border bg-[#06110A] flex items-center justify-center">
             <Image
               src="/logo.png"
               alt="PunarNova"
-              width={32}
-              height={32}
-              className="w-full h-full object-contain"
+              width={120}
+              height={36}
+              className="h-7 w-auto object-contain"
             />
           </div>
-          <span className="font-bold font-heading text-heading text-base tracking-tight">
-            Punar<span className="text-primary">Nova</span>
-          </span>
         </Link>
 
         {/* Campus Selector Dropdown */}

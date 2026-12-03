@@ -1,18 +1,47 @@
 import type { Metadata } from 'next';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import 'leaflet/dist/leaflet.css';
-import { Navbar } from '@/components/navbar';
-import { BottomNav } from '@/components/bottom-nav';
-import { Footer } from '@/components/footer';
+import { ThemeProvider } from '@/components/theme-provider';
+import { AppShell } from '@/components/app-shell';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: 'PunarNova - Verified Student Second-Hand Marketplace',
-  description: 'Buy, sell, and exchange pre-owned textbooks, scientific calculators, and educational gear with verified peers at your institution. Powered by AI price estimation.',
+  title: 'PunarNova — Reuse More. Waste Less.',
+  description:
+    'Student-focused second-hand educational marketplace. Buy, sell, and swap textbooks, calculators, stationery, and electronics within your campus.',
   icons: {
     icon: '/logo.png',
     apple: '/logo.png',
   },
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('punarnova-theme');
+    var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var isDark = saved === 'dark' || ((!saved || saved === 'system') && systemDark);
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -20,12 +49,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#10B981] selection:text-[#0B1F33]">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
-        <BottomNav />
+    <html
+      lang="en"
+      className={`${inter.variable} ${plusJakartaSans.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen bg-background text-body antialiased selection:bg-primary selection:text-primary-foreground">
+        <ThemeProvider>
+          <AppShell>{children}</AppShell>
+        </ThemeProvider>
       </body>
     </html>
   );

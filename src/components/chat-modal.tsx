@@ -132,9 +132,9 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl max-w-lg w-full h-[620px] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+      <div className="bg-surface rounded-2xl max-w-lg w-full h-[620px] flex flex-col shadow-2xl border border-border overflow-hidden relative">
         {/* Chat Header */}
-        <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-4 bg-surface-secondary border-b border-border flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0">
               <img
@@ -150,7 +150,7 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                   Verified Student
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted">
                 {product.institutionName} • Safe in-app chat (Phone number masked)
               </p>
             </div>
@@ -164,7 +164,7 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                   alert('Thank you. A moderation report has been flagged to the campus admin.');
                 }
               }}
-              className="p-1.5 text-slate-400 hover:text-amber-600 rounded-lg transition"
+              className="p-1.5 text-muted hover:text-amber-600 rounded-lg transition"
               title="Report User"
             >
               <AlertTriangle className="w-4 h-4" />
@@ -174,14 +174,14 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                 setIsBlocked(!isBlocked);
                 alert(isBlocked ? 'User unblocked' : 'User blocked from sending further messages');
               }}
-              className={`p-1.5 rounded-lg transition ${isBlocked ? 'text-rose-600' : 'text-slate-400 hover:text-rose-600'}`}
+              className={`p-1.5 rounded-lg transition ${isBlocked ? 'text-rose-600' : 'text-muted hover:text-rose-600'}`}
               title="Block User"
             >
               <Ban className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg transition"
+              className="p-1.5 text-muted hover:text-body rounded-lg transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -189,7 +189,7 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
         </div>
 
         {/* Product Reference Card */}
-        <div className="bg-slate-100/70 p-2.5 px-4 flex items-center justify-between border-b border-slate-200 text-xs">
+        <div className="bg-surface-secondary/70 p-2.5 px-4 flex items-center justify-between border-b border-border text-xs">
           <div className="flex items-center space-x-3 truncate">
             <img
               src={product.images[0]}
@@ -197,13 +197,13 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
               className="w-8 h-8 rounded-md object-cover shrink-0"
             />
             <div className="truncate">
-              <p className="font-semibold text-slate-800 truncate">{product.title}</p>
-              <p className="text-slate-500 text-[11px]">Listed at ₹{product.sellingPrice}</p>
+              <p className="font-semibold text-heading truncate">{product.title}</p>
+              <p className="text-muted text-[11px]">Listed at ₹{product.sellingPrice}</p>
             </div>
           </div>
           <button
             onClick={() => setShowOfferBox(!showOfferBox)}
-            className="shrink-0 ml-2 px-2.5 py-1 bg-white hover:bg-slate-50 text-brand-blue border border-brand-blue/30 rounded-lg font-semibold flex items-center space-x-1"
+            className="shrink-0 ml-2 px-2.5 py-1 bg-surface hover:bg-surface-secondary text-brand-blue border border-brand-blue/30 rounded-lg font-semibold flex items-center space-x-1"
           >
             <Tag className="w-3.5 h-3.5" />
             <span>Make Offer</span>
@@ -212,26 +212,26 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
 
         {/* Offer Negotiation Panel */}
         {showOfferBox && (
-          <div className="p-3 bg-[#ECFDF5] border-b border-[#A7F3D0] flex items-center space-x-2">
+          <div className="p-3 bg-primary-soft border-b border-primary/25 flex items-center space-x-2">
             <div className="relative flex-1">
-              <span className="absolute left-2.5 top-2 text-slate-500 font-bold text-xs">₹</span>
+              <span className="absolute left-2.5 top-2 text-muted font-bold text-xs">₹</span>
               <input
                 type="number"
                 placeholder="Enter counter offer amount (e.g. 700)"
                 value={offerAmount}
                 onChange={(e) => setOfferAmount(e.target.value)}
-                className="w-full bg-white text-xs pl-6 pr-3 py-1.5 rounded-lg border border-blue-300 focus:outline-none"
+                className="w-full bg-surface text-xs pl-6 pr-3 py-1.5 rounded-lg border border-blue-300 focus:outline-none"
               />
             </div>
             <button
               onClick={handleSendOffer}
-              className="px-4 py-1.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-bold rounded-lg text-xs transition"
+              className="px-4 py-1.5 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-lg text-xs transition"
             >
               Send Offer
             </button>
             <button
               onClick={() => setShowOfferBox(false)}
-              className="px-2 py-1.5 text-slate-500 text-xs hover:text-slate-700"
+              className="px-2 py-1.5 text-muted text-xs hover:text-body"
             >
               Cancel
             </button>
@@ -239,9 +239,9 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
         )}
 
         {/* Messages Body */}
-        <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-white">
+        <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-surface">
           <div className="flex items-center justify-center my-2">
-            <div className="bg-slate-100 text-slate-500 text-[11px] px-3 py-1 rounded-full flex items-center space-x-1">
+            <div className="bg-surface-secondary text-muted text-[11px] px-3 py-1 rounded-full flex items-center space-x-1">
               <Shield className="w-3 h-3 text-emerald-600" />
               <span>Campus Trust Mode: Never share passwords or external payment links</span>
             </div>
@@ -257,12 +257,12 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                 <div
                   className={`max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${
                     isMe
-                      ? 'bg-[#0B1F33] text-white rounded-br-xs'
-                      : 'bg-slate-100 text-navy-900 rounded-bl-xs'
+                      ? 'bg-primary text-primary-foreground rounded-br-xs'
+                      : 'bg-surface-secondary text-navy-900 rounded-bl-xs'
                   }`}
                 >
                   {m.messageType === 'price_offer' && (
-                    <div className="flex items-center space-x-1.5 mb-1 font-bold text-[#10B981]">
+                    <div className="flex items-center space-x-1.5 mb-1 font-bold text-primary">
                       <Tag className="w-3.5 h-3.5" />
                       <span>Negotiation Offer</span>
                     </div>
@@ -275,26 +275,26 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                   )}
                   <p>{m.content}</p>
                 </div>
-                <span className="text-[10px] text-slate-400 mt-1 px-1">{m.createdAt}</span>
+                <span className="text-[10px] text-muted mt-1 px-1">{m.createdAt}</span>
               </div>
             );
           })}
         </div>
 
         {/* Input Bar */}
-        <form onSubmit={handleSendText} className="p-3 bg-slate-50 border-t border-slate-200 flex items-center space-x-2">
+        <form onSubmit={handleSendText} className="p-3 bg-surface-secondary border-t border-border flex items-center space-x-2">
           <input
             type="text"
             placeholder={isBlocked ? 'You have blocked this conversation' : 'Type message to seller...'}
             disabled={isBlocked}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            className="flex-1 bg-white text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981]"
+            className="flex-1 bg-surface text-xs px-3.5 py-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-primary"
           />
           <button
             type="submit"
             disabled={!inputText.trim() || isBlocked}
-            className="p-2.5 rounded-xl bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white disabled:opacity-50 transition"
+            className="p-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground disabled:opacity-50 transition"
           >
             <Send className="w-4 h-4" />
           </button>

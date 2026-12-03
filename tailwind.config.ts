@@ -9,73 +9,66 @@ const config: Config = {
   darkMode: "class",
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-inter)", "system-ui", "-apple-system", "sans-serif"],
+        heading: ["var(--font-jakarta)", "var(--font-inter)", "system-ui", "sans-serif"],
+      },
       colors: {
-        // PunarNova Official Emerald Green & Deep Navy Eco-Tech Palette
-        emerald: {
-          50: "#ECFDF5", // Light Green Background
-          100: "#D1FAE5", // Light Mint
-          200: "#A7F3D0",
-          300: "#6EE7B7",
-          400: "#34D399",
-          500: "#10B981", // Primary Emerald Green
-          600: "#059669", // Darker Emerald (Hover)
-          700: "#047857",
-          800: "#065F46",
-          900: "#064E3B",
-          DEFAULT: "#10B981",
+        primary: {
+          DEFAULT: "var(--primary)",
+          hover: "var(--primary-hover)",
+          foreground: "var(--primary-foreground)",
+          soft: "var(--primary-soft)",
+        },
+        secondary: {
+          DEFAULT: "var(--secondary)",
+        },
+        "accent-sage": "var(--accent-sage)",
+        background: "var(--background)",
+        sidebar: "var(--sidebar)",
+        surface: {
+          DEFAULT: "var(--surface)",
+          secondary: "var(--surface-secondary)",
+        },
+        heading: "var(--heading)",
+        body: "var(--body-text)",
+        muted: "var(--muted-text)",
+        border: "var(--border)",
+        success: "var(--success)",
+        warning: "var(--warning)",
+        error: "var(--error)",
+        // Legacy aliases mapped cleanly to tokens so existing components never break
+        brand: {
+          blue: "var(--primary)",
+          "blue-hover": "var(--primary-hover)",
+          green: "var(--secondary)",
+          "green-dark": "var(--primary-hover)",
+          emerald: "var(--primary)",
+          "emerald-dark": "var(--primary-hover)",
+          navy: "var(--heading)",
+          mint: "var(--primary-soft)",
+          "green-light": "var(--surface-secondary)",
+          accent: "var(--accent-sage)",
+          amber: "var(--warning)",
         },
         navy: {
-          50: "#F0F4F8",
-          100: "#D9E2EC",
-          200: "#BCCCDC",
-          300: "#9FB3C8",
-          400: "#829AB1",
-          500: "#627D98",
-          600: "#486581",
-          700: "#1E3E61",
-          800: "#132B45",
-          900: "#0B1F33", // Deep Navy
-          950: "#071422",
-          DEFAULT: "#0B1F33",
-        },
-        eco: {
-          emerald: "#10B981",
-          emeraldDark: "#059669",
-          navy: "#0B1F33",
-          mint: "#D1FAE5",
-          lightGreen: "#ECFDF5",
-          bg: "#F8FAFC",
-          white: "#FFFFFF",
-          secondary: "#64748B",
-          dark: "#0F172A",
-          amber: "#F59E0B",
-          border: "#E2E8F0",
-        },
-        brand: {
-          emerald: "#10B981",
-          "emerald-dark": "#059669",
-          navy: "#0B1F33",
-          mint: "#D1FAE5",
-          "green-light": "#ECFDF5",
-          blue: "#10B981", // Alias to prevent legacy blue regression
-          "blue-hover": "#059669",
-          green: "#10B981",
-          "green-dark": "#059669",
-          accent: "#10B981",
-          amber: "#F59E0B",
+          900: "var(--heading)",
+          950: "var(--sidebar)",
+          DEFAULT: "var(--heading)",
         },
       },
       boxShadow: {
-        soft: "0 2px 15px -3px rgba(11, 31, 51, 0.05), 0 4px 6px -2px rgba(11, 31, 51, 0.02)",
-        card: "0 1px 3px 0 rgba(11, 31, 51, 0.04), 0 1px 2px 0 rgba(11, 31, 51, 0.02)",
-        elevated: "0 20px 35px -10px rgba(11, 31, 51, 0.08), 0 10px 15px -5px rgba(11, 31, 51, 0.04)",
-        emerald: "0 8px 24px -4px rgba(16, 185, 129, 0.25)",
-        xs: "0 1px 2px 0 rgba(11, 31, 51, 0.04)",
+        soft: "0 1px 3px 0 rgba(22, 101, 52, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04)",
+        card: "0 2px 8px -2px rgba(22, 101, 52, 0.08), 0 1px 3px 0 rgba(0, 0, 0, 0.04)",
+        elevated: "0 12px 28px -6px rgba(22, 101, 52, 0.12), 0 4px 10px -2px rgba(0, 0, 0, 0.05)",
+        emerald: "0 8px 20px -4px rgba(22, 101, 52, 0.22)",
+        xs: "0 1px 2px 0 rgba(0, 0, 0, 0.04)",
       },
       borderRadius: {
-        xl: "0.75rem",
-        "2xl": "1rem",
-        "3xl": "1.5rem",
+        lg: "0.625rem", // 10px
+        xl: "0.75rem",  // 12px
+        "2xl": "1rem",  // 16px
+        "3xl": "1.25rem",
       },
     },
   },

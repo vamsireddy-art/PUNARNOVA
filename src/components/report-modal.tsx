@@ -44,16 +44,16 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4">
+      <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-2xl border border-border relative space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="flex items-center space-x-2 text-rose-600">
             <ShieldAlert className="w-5 h-5" />
             <h3 className="font-extrabold text-navy-900 text-base">
               Report Listing or Safety Concern
             </h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <button onClick={onClose} className="p-1 rounded-full text-muted hover:text-body hover:bg-surface-secondary transition">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -64,23 +64,23 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <h4 className="font-bold text-navy-900 text-sm">Report Submitted to Campus Moderator</h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               Our safety compliance desk investigates flagged listings to ensure campus trust and safety.
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div>
-              <p className="font-semibold text-slate-800 line-clamp-1">{product.title}</p>
-              <p className="text-[11px] text-slate-400">Seller: {product.sellerName} ({product.institutionName})</p>
+              <p className="font-semibold text-heading line-clamp-1">{product.title}</p>
+              <p className="text-[11px] text-muted">Seller: {product.sellerName} ({product.institutionName})</p>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Reason for Report</label>
+              <label className="block font-bold text-body mb-1">Reason for Report</label>
               <select
                 value={reason}
                 onChange={(e: any) => setReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981] bg-white text-slate-700 font-medium"
+                className="w-full px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-primary bg-surface text-body font-medium"
               >
                 <option value="misleading_condition">Misrepresented Condition (Damages omitted)</option>
                 <option value="counterfeit">Pirated Photocopy / Unlicensed Reprint</option>
@@ -92,25 +92,25 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Details & Evidence</label>
+              <label className="block font-bold text-body mb-1">Details & Evidence</label>
               <textarea
                 required
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe what is inaccurate or unsafe about this listing..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981] text-xs text-slate-800"
+                className="w-full px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-primary text-xs text-heading"
               />
             </div>
 
-            <label className="flex items-center space-x-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+            <label className="flex items-center space-x-2 p-2.5 bg-surface-secondary rounded-xl border border-border cursor-pointer">
               <input
                 type="checkbox"
                 checked={shouldBlockSeller}
                 onChange={(e) => setShouldBlockSeller(e.target.checked)}
                 className="rounded text-rose-600 focus:ring-rose-500"
               />
-              <span className="text-[11px] font-medium text-slate-700">
+              <span className="text-[11px] font-medium text-body">
                 Also block this seller from sending me chat messages and swap offers
               </span>
             </label>
@@ -119,7 +119,7 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold hover:bg-slate-50 transition"
+                className="px-4 py-2 border border-border text-body rounded-xl text-xs font-semibold hover:bg-surface-secondary transition"
               >
                 Cancel
               </button>

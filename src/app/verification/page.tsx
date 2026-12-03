@@ -51,16 +51,16 @@ export default function VerificationCenterPage() {
   if (!currentUser) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] text-[#10B981] mx-auto flex items-center justify-center border border-[#A7F3D0]">
+        <div className="w-14 h-14 rounded-2xl bg-primary-soft text-primary mx-auto flex items-center justify-center border border-primary/25">
           <ShieldCheck className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-black text-[#0B1F33]">Sign In to Access Verification</h2>
-        <p className="text-xs text-[#64748B]">
+        <h2 className="text-xl font-black text-heading">Sign In to Access Verification</h2>
+        <p className="text-xs text-muted">
           Please sign in to view your student verification status or submit your student ID card.
         </p>
         <Link
           href="/auth/signin"
-          className="px-6 py-2.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white rounded-xl text-xs font-black inline-block transition shadow-emerald"
+          className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black inline-block transition shadow-soft"
         >
           Sign In Now
         </Link>
@@ -86,7 +86,7 @@ export default function VerificationCenterPage() {
     },
     not_verified: {
       label: 'Not Verified',
-      color: 'bg-slate-100 text-slate-700 border-slate-200',
+      color: 'bg-surface-secondary text-body border-border',
       icon: ShieldAlert,
     },
   };
@@ -102,10 +102,10 @@ export default function VerificationCenterPage() {
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
           <span>Institutional Verification</span>
         </div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-heading tracking-tight">
           Student Seller Verification
         </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+        <p className="text-xs sm:text-sm text-muted mt-0.5">
           Verified student accounts protect peers and ensure physical campus transactions remain trusted.
         </p>
       </div>
@@ -114,7 +114,7 @@ export default function VerificationCenterPage() {
       <div className={`p-5 rounded-xl border ${currentStatusConfig.color} shadow-xs space-y-3`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-white/90 flex items-center justify-center shrink-0 border border-current/20">
+            <div className="w-10 h-10 rounded-lg bg-surface/90 flex items-center justify-center shrink-0 border border-current/20">
               <StatusIcon className="w-5 h-5 text-current" />
             </div>
             <div>
@@ -131,7 +131,7 @@ export default function VerificationCenterPage() {
           {effectiveVerificationStatus !== 'verified' && (
             <button
               onClick={() => setShowModal(true)}
-              className="px-5 py-2.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-black text-xs rounded-xl transition shadow-emerald shrink-0"
+              className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground font-black text-xs rounded-xl transition shadow-soft shrink-0"
             >
               {effectiveVerificationStatus === 'pending' ? 'Update Documents' : 'Submit Student ID'}
             </button>
@@ -140,72 +140,72 @@ export default function VerificationCenterPage() {
       </div>
 
       {/* Official Safe Handover Spots on Your Campus */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
+      <div className="bg-surface rounded-xl border border-border p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-slate-900">
+          <div className="flex items-center space-x-2 text-heading">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <h3 className="font-bold text-sm">Designated Safe Handover Zones</h3>
           </div>
-          <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+          <span className="text-[11px] font-medium text-body bg-surface-secondary px-2 py-0.5 rounded border border-border">
             {currentUser.institutionName || 'Aditya University'}
           </span>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           To ensure personal safety, meet only at institution-monitored locations. Handover arrangements are officially designated at:
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <span className="font-semibold text-slate-900 block">Central Campus Library Foyer</span>
-            <span className="text-[11px] text-slate-500 block">Ground floor turnstiles • 9:00 AM - 7:00 PM</span>
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <span className="font-semibold text-heading block">Central Campus Library Foyer</span>
+            <span className="text-[11px] text-muted block">Ground floor turnstiles • 9:00 AM - 7:00 PM</span>
             <span className="text-[10px] text-emerald-700 font-medium">Staffed Zone</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <span className="font-semibold text-slate-900 block">Student Activity Center (SAC)</span>
-            <span className="text-[11px] text-slate-500 block">Lobby reception • 10:00 AM - 8:00 PM</span>
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <span className="font-semibold text-heading block">Student Activity Center (SAC)</span>
+            <span className="text-[11px] text-muted block">Lobby reception • 10:00 AM - 8:00 PM</span>
             <span className="text-[10px] text-emerald-700 font-medium">Staffed Zone</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <span className="font-semibold text-slate-900 block">Main Campus Security Gate #1</span>
-            <span className="text-[11px] text-slate-500 block">Visitor registration desk • 24 Hours staffed</span>
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <span className="font-semibold text-heading block">Main Campus Security Gate #1</span>
+            <span className="text-[11px] text-muted block">Visitor registration desk • 24 Hours staffed</span>
             <span className="text-[10px] text-emerald-700 font-medium">24-Hour Security Post</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <span className="font-semibold text-slate-900 block">Cotton Bhavan Cafeteria Canopy</span>
-            <span className="text-[11px] text-slate-500 block">Outdoor common area • 8:00 AM - 9:30 PM</span>
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <span className="font-semibold text-heading block">Cotton Bhavan Cafeteria Canopy</span>
+            <span className="text-[11px] text-muted block">Outdoor common area • 8:00 AM - 9:30 PM</span>
             <span className="text-[10px] text-blue-700 font-medium">Monitored Public Area</span>
           </div>
         </div>
       </div>
 
       {/* Verification Protocol & Privacy Shield */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
-        <h3 className="font-bold text-slate-900 text-sm flex items-center">
+      <div className="bg-surface rounded-xl border border-border p-5 shadow-xs space-y-3">
+        <h3 className="font-bold text-heading text-sm flex items-center">
           <Lock className="w-4 h-4 mr-2 text-emerald-600" />
           Data Protection & Privacy Safeguards
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600">
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <p className="font-semibold text-slate-900">Restricted Storage</p>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-body">
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <p className="font-semibold text-heading">Restricted Storage</p>
+            <p className="text-[11px] text-muted leading-relaxed">
               Student ID documents are restricted and only accessible to verified administrators for identity checks.
             </p>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <p className="font-semibold text-slate-900">Zero Public Exposure</p>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <p className="font-semibold text-heading">Zero Public Exposure</p>
+            <p className="text-[11px] text-muted leading-relaxed">
               Personal roll numbers and document scans are never displayed publicly on listings or shared with peers.
             </p>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-            <p className="font-semibold text-slate-900">Institutional Email OTP</p>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+          <div className="p-3 bg-surface-secondary rounded-lg border border-border/80 space-y-1">
+            <p className="font-semibold text-heading">Institutional Email OTP</p>
+            <p className="text-[11px] text-muted leading-relaxed">
               Official college email domains are authenticated to guarantee student enrollment validity.
             </p>
           </div>
@@ -213,17 +213,17 @@ export default function VerificationCenterPage() {
       </div>
 
       {/* Verification History / Submissions */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h3 className="font-bold text-slate-900 text-sm">Submission History</h3>
+      <div className="bg-surface rounded-xl border border-border p-5 shadow-xs space-y-4">
+        <h3 className="font-bold text-heading text-sm">Submission History</h3>
         {myRequests.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No verification documents submitted yet.</p>
+          <p className="text-xs text-muted py-4 text-center">No verification documents submitted yet.</p>
         ) : (
-          <div className="divide-y divide-slate-100 text-xs">
+          <div className="divide-y divide-border text-xs">
             {myRequests.map((req) => (
               <div key={req.id} className="py-3 flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-navy-900">{req.verifiedLegalName}</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-muted">
                     {req.documentType} • Submitted: {new Date(req.submittedAt).toLocaleDateString()}
                   </p>
                 </div>

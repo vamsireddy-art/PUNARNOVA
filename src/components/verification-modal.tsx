@@ -80,10 +80,10 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative max-h-[90vh] overflow-y-auto">
+      <div className="bg-surface rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-border relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 p-1"
+          className="absolute top-5 right-5 text-muted hover:text-body p-1"
         >
           <X className="w-5 h-5" />
         </button>
@@ -94,13 +94,13 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h3 className="text-lg font-extrabold text-navy-900">Student Identity Verified!</h3>
-            <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs text-body max-w-sm mx-auto leading-relaxed">
               Your institutional affiliation at <strong>{currentInst.name}</strong> has been encrypted and verified. You now hold full Verified Student privileges to buy, sell, and swap educational materials.
             </p>
             <div className="pt-4 flex justify-center">
               <button
                 onClick={onClose}
-                className="px-6 py-2.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white rounded-xl text-xs font-black transition shadow-emerald"
+                className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black transition shadow-soft"
               >
                 Continue to Dashboard
               </button>
@@ -115,17 +115,17 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                   Student Seller Verification
                 </h3>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted">
                 To prevent commercial fraud and spam, only verified enrolled students can publish product listings and swap textbooks.
               </p>
             </div>
 
             {/* Privacy Guarantee Box */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600 flex items-start space-x-2.5">
+            <div className="p-3.5 bg-surface-secondary border border-border rounded-2xl text-[11px] text-body flex items-start space-x-2.5">
               <Lock className="w-4 h-4 text-brand-green shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-slate-800">Strict Privacy Guarantee (DPDP Act)</p>
-                <p className="text-slate-500 mt-0.5 leading-relaxed">
+                <p className="font-bold text-heading">Strict Privacy Guarantee (DPDP Act)</p>
+                <p className="text-muted mt-0.5 leading-relaxed">
                   Your identity card is stored in an encrypted vault and is NEVER shown to buyers, other sellers, or public profiles.
                 </p>
               </div>
@@ -134,13 +134,13 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               {/* Institution Selection */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-body mb-1">
                   1. Select Your College / University
                 </label>
                 <select
                   value={selectedInstId}
                   onChange={(e) => setSelectedInstId(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                  className="w-full p-2.5 rounded-xl border border-border bg-surface font-medium text-heading focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
                 >
                   {allInstitutions.map((inst) => (
                     <option key={inst.id} value={inst.id}>
@@ -152,7 +152,7 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
 
               {/* Verification Method */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">
+                <label className="block font-bold text-body mb-1.5">
                   2. Verification Method
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -161,11 +161,11 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                     onClick={() => setDocType('student_id_card')}
                     className={`p-2.5 rounded-xl border text-left text-xs transition ${
                       docType === 'student_id_card'
-                        ? 'border-[#10B981] bg-[#ECFDF5] text-[#065F46] font-bold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'border-primary bg-primary-soft text-primary font-bold'
+                        : 'border-border hover:bg-surface-secondary text-body'
                     }`}
                   >
-                    <FileText className="w-4 h-4 mb-1 text-[#10B981]" />
+                    <FileText className="w-4 h-4 mb-1 text-primary" />
                     <span>Student ID Card</span>
                   </button>
                   <button
@@ -173,11 +173,11 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                     onClick={() => setDocType('institutional_email')}
                     className={`p-2.5 rounded-xl border text-left text-xs transition ${
                       docType === 'institutional_email'
-                        ? 'border-[#10B981] bg-[#ECFDF5] text-[#065F46] font-bold'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                        ? 'border-primary bg-primary-soft text-primary font-bold'
+                        : 'border-border hover:bg-surface-secondary text-body'
                     }`}
                   >
-                    <Sparkles className="w-4 h-4 mb-1 text-[#10B981]" />
+                    <Sparkles className="w-4 h-4 mb-1 text-primary" />
                     <span>Institutional Domain</span>
                   </button>
                 </div>
@@ -185,7 +185,7 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
 
               {/* Legal Name */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-body mb-1">
                   Full Legal Name (as on your Student ID Card)
                 </label>
                 <input
@@ -194,13 +194,13 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                   value={legalName}
                   onChange={(e) => setLegalName(e.target.value)}
                   placeholder="e.g. Karri Mohan Vamsi Reddy"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981]"
+                  className="w-full px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-primary"
                 />
               </div>
 
               {/* Roll Number */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-body mb-1">
                   Student Roll / Registration Number
                 </label>
                 <input
@@ -209,21 +209,21 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                   value={idNumber}
                   onChange={(e) => setIdNumber(e.target.value)}
                   placeholder="e.g. 22A91A05XX / DU2023-ECO-19"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981]"
+                  className="w-full px-3 py-2 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-primary"
                 />
               </div>
 
               {/* Upload Dropzone */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-body mb-1">
                   Upload Photo of Student ID Card (Front)
                 </label>
-                <label className="border-2 border-dashed border-[#E2E8F0] hover:border-[#10B981] rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-slate-50/60 hover:bg-[#ECFDF5]/50 transition">
-                  <Upload className="w-6 h-6 text-slate-400 mb-1" />
-                  <span className="text-xs font-semibold text-slate-700">
+                <label className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-surface-secondary/60 hover:bg-primary-soft/50 transition">
+                  <Upload className="w-6 h-6 text-muted mb-1" />
+                  <span className="text-xs font-semibold text-body">
                     {fileName ? fileName : 'Click to select JPG, PNG, or PDF'}
                   </span>
-                  <span className="text-[10px] text-slate-400 mt-0.5">
+                  <span className="text-[10px] text-muted mt-0.5">
                     Ensure name, photo, and roll number are legible
                   </span>
                   <input
@@ -239,7 +239,7 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white rounded-xl text-xs font-black disabled:opacity-50 transition shadow-emerald flex items-center justify-center space-x-2"
+                  className="w-full py-3 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black disabled:opacity-50 transition shadow-soft flex items-center justify-center space-x-2"
                 >
                   {isSubmitting ? (
                     <span>Encrypting & Verifying ID...</span>

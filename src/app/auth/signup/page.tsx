@@ -21,6 +21,7 @@ import {
 import { InstitutionType, User } from '@/types';
 import { useAppStore } from '@/lib/store';
 import { registerAccount } from '@/lib/auth';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -233,48 +234,50 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-[#F8FAFC] relative overflow-hidden">
-      {/* Ambient background light matching Emerald + Deep Navy identity */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#ECFDF5] rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#D1FAE5]/40 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-background relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-accent-sage/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-primary-soft rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-xl w-full bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 shadow-elevated space-y-6 relative z-10">
+      <div className="max-w-xl w-full bg-surface rounded-2xl border border-border p-6 sm:p-8 shadow-elevated space-y-6 relative z-10">
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex flex-col items-center group">
-            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-elevated border border-[#132B45]/20 bg-[#0B1F33] p-1.5 mb-1 group-hover:scale-105 transition">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-soft border border-border bg-surface-secondary p-1 mb-1 group-hover:scale-105 transition">
               <Image
                 src="/logo.png"
                 alt="PunarNova Logo"
                 width={56}
                 height={56}
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain rounded-xl"
                 priority
               />
             </div>
             <div className="leading-tight">
-              <span className="text-xl font-extrabold tracking-tight text-[#0B1F33]">
-                Punar<span className="text-[#10B981] ml-0.5">Nova</span>
+              <span className="text-xl font-bold font-heading tracking-tight text-heading">
+                Punar<span className="text-primary ml-0.5">Nova</span>
               </span>
-              <span className="text-[10px] block text-[#64748B] font-medium tracking-wider uppercase">
-                Discover • Reuse • Grow
+              <span className="text-[10px] block text-muted font-medium tracking-wider uppercase">
+                Reuse More. Waste Less.
               </span>
             </div>
           </Link>
-          <h1 className="text-2xl font-black text-[#0B1F33]">Create Student Account</h1>
-          <p className="text-xs text-[#64748B]">
+          <h1 className="text-2xl font-bold font-heading text-heading">Create Student Account</h1>
+          <p className="text-xs text-muted">
             Join your campus peer network to buy, sell, and swap educational materials.
           </p>
         </div>
 
         {/* Registration Form Divider */}
         <div className="relative flex items-center justify-center">
-          <div className="border-t border-[#E2E8F0] w-full" />
-          <span className="bg-white px-3 text-[11px] text-[#64748B] font-medium absolute">Register with student email</span>
+          <div className="border-t border-border w-full" />
+          <span className="bg-surface px-3 text-[11px] text-muted font-medium absolute">Register with student email</span>
         </div>
 
         {errorMessage && (
-          <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
+          <div className="p-3.5 bg-red-500/10 border border-error/30 text-error rounded-xl text-xs font-medium">
             {errorMessage}
           </div>
         )}
@@ -525,7 +528,7 @@ export default function SignUpPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-black rounded-xl text-xs transition shadow-emerald flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="w-full py-3 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold rounded-xl text-sm transition shadow-soft flex items-center justify-center space-x-2 disabled:opacity-50"
           >
             {isSubmitting ? (
               <span>Creating Verified Profile...</span>
@@ -538,9 +541,9 @@ export default function SignUpPage() {
           </button>
         </form>
 
-        <div className="text-center text-xs text-[#64748B] pt-2">
+        <div className="text-center text-xs text-muted pt-2">
           Already have an account?{' '}
-          <Link href="/auth/signin" className="text-[#0B1F33] font-black hover:text-[#10B981] underline ml-1">
+          <Link href="/auth/signin" className="text-primary font-semibold hover:underline ml-1">
             Sign In here
           </Link>
         </div>

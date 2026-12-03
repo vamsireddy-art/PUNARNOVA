@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { resetAccountPassword } from '@/lib/auth';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -118,53 +119,56 @@ function ResetPasswordContent() {
   };
 
   return (
-    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-[#F8FAFC] relative overflow-hidden">
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#ECFDF5] rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-[#D1FAE5]/40 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center bg-background relative overflow-hidden">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
+      <div className="absolute -top-32 -left-32 w-96 h-96 bg-accent-sage/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-primary-soft rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-md w-full bg-white rounded-3xl border border-[#E2E8F0] p-8 shadow-elevated space-y-6 relative z-10">
+      <div className="max-w-md w-full bg-surface rounded-2xl border border-border p-8 shadow-elevated space-y-6 relative z-10">
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex flex-col items-center group">
-            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-elevated border border-[#132B45]/20 bg-[#0B1F33] p-1.5 mb-1 group-hover:scale-105 transition">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-soft border border-border bg-surface-secondary p-1 mb-1 group-hover:scale-105 transition">
               <Image
                 src="/logo.png"
                 alt="PunarNova Logo"
                 width={56}
                 height={56}
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain rounded-xl"
                 priority
               />
             </div>
             <div className="leading-tight">
-              <span className="text-xl font-black tracking-tight text-[#0B1F33]">
-                Punar<span className="text-[#10B981] ml-0.5">Nova</span>
+              <span className="text-xl font-bold font-heading tracking-tight text-heading">
+                Punar<span className="text-primary ml-0.5">Nova</span>
               </span>
             </div>
           </Link>
-          <h1 className="text-2xl font-black text-[#0B1F33]">Reset Password</h1>
+          <h1 className="text-2xl font-bold font-heading text-heading">Reset Password</h1>
           {targetEmail && !tokenError && (
-            <p className="text-xs text-[#64748B]">
-              Updating password for <strong className="text-[#0B1F33]">{targetEmail}</strong>
+            <p className="text-xs text-muted">
+              Updating password for <strong className="text-heading">{targetEmail}</strong>
             </p>
           )}
         </div>
 
         {isValidating ? (
           <div className="py-8 text-center space-y-3">
-            <RefreshCw className="w-7 h-7 text-[#10B981] animate-spin mx-auto" />
-            <p className="text-xs font-semibold text-[#64748B]">Verifying your secure reset link...</p>
+            <RefreshCw className="w-7 h-7 text-primary animate-spin mx-auto" />
+            <p className="text-xs font-semibold text-muted">Verifying your secure reset link...</p>
           </div>
         ) : !tokenValid ? (
           <div className="space-y-4 text-center">
-            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs space-y-1.5">
-              <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
+            <div className="p-4 bg-red-500/10 border border-error/30 rounded-2xl text-error text-xs space-y-1.5">
+              <AlertCircle className="w-6 h-6 mx-auto" />
               <p className="font-bold">Invalid or Expired Link</p>
               <p>{tokenError}</p>
             </div>
             <Link
               href="/auth/signin"
-              className="w-full py-3 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-black rounded-xl text-xs transition shadow-emerald flex items-center justify-center space-x-2"
+              className="w-full py-3 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold rounded-xl text-sm transition shadow-soft flex items-center justify-center space-x-2"
             >
               <span>Back to Sign In</span>
               <ArrowRight className="w-4 h-4" />
@@ -172,17 +176,17 @@ function ResetPasswordContent() {
           </div>
         ) : isSuccess ? (
           <div className="space-y-4 text-center">
-            <div className="p-5 bg-[#ECFDF5] border border-[#A7F3D0] rounded-2xl text-[#065F46] space-y-2">
-              <CheckCircle2 className="w-10 h-10 text-[#10B981] mx-auto" />
-              <h2 className="text-base font-black text-[#0B1F33]">Password Changed Successfully!</h2>
-              <p className="text-xs leading-relaxed">
+            <div className="p-5 bg-primary-soft border border-primary/25 rounded-2xl text-heading space-y-2">
+              <CheckCircle2 className="w-10 h-10 text-success mx-auto" />
+              <h2 className="text-base font-bold font-heading text-heading">Password Changed Successfully!</h2>
+              <p className="text-xs text-body leading-relaxed">
                 Your password for <strong>{targetEmail}</strong> has been updated. You can now sign in with your new password.
               </p>
             </div>
             <button
               type="button"
               onClick={() => router.push(`/auth/signin?email=${encodeURIComponent(targetEmail)}`)}
-              className="w-full py-3 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-black rounded-xl text-xs transition shadow-emerald flex items-center justify-center space-x-2"
+              className="w-full py-3 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold rounded-xl text-sm transition shadow-soft flex items-center justify-center space-x-2"
             >
               <span>Sign In with New Password</span>
               <ArrowRight className="w-4 h-4" />
@@ -191,13 +195,13 @@ function ResetPasswordContent() {
         ) : (
           <form onSubmit={handleResetSubmit} className="space-y-4 text-xs">
             {errorMessage && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
+              <div className="p-3.5 bg-red-500/10 border border-error/30 text-error rounded-xl text-xs font-medium">
                 {errorMessage}
               </div>
             )}
 
             <div>
-              <label className="block font-bold text-[#0F172A] mb-1">New Password</label>
+              <label className="block font-semibold text-heading mb-1">New Password</label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -206,13 +210,13 @@ function ResetPasswordContent() {
                   placeholder="Min 8 characters"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[#E2E8F0] focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981] text-[#0F172A]"
+                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary text-heading"
                 />
-                <Lock className="w-4 h-4 text-[#64748B] absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-muted absolute left-3 top-3" />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3 text-[#64748B] hover:text-[#0B1F33]"
+                  className="absolute right-3 top-3 text-muted hover:text-heading"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -220,7 +224,7 @@ function ResetPasswordContent() {
             </div>
 
             <div>
-              <label className="block font-bold text-[#0F172A] mb-1">Confirm New Password</label>
+              <label className="block font-semibold text-heading mb-1">Confirm New Password</label>
               <div className="relative">
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
@@ -229,28 +233,28 @@ function ResetPasswordContent() {
                   placeholder="Re-enter new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[#E2E8F0] focus:outline-none focus:ring-2 focus:ring-[#10B981]/30 focus:border-[#10B981] text-[#0F172A]"
+                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary text-heading"
                 />
-                <Lock className="w-4 h-4 text-[#64748B] absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-muted absolute left-3 top-3" />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-3 text-[#64748B] hover:text-[#0B1F33]"
+                  className="absolute right-3 top-3 text-muted hover:text-heading"
                 >
                   {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            <div className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl text-[11px] text-[#065F46] flex items-center space-x-2">
-              <ShieldCheck className="w-4 h-4 text-[#10B981] shrink-0" />
+            <div className="p-3 bg-primary-soft border border-primary/25 rounded-xl text-[11px] text-heading flex items-center space-x-2">
+              <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
               <span>Use at least 8 characters to keep your campus account secure.</span>
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white font-black rounded-xl text-xs transition shadow-emerald flex items-center justify-center space-x-2 disabled:opacity-50"
+              className="w-full py-3 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold rounded-xl text-sm transition shadow-soft flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <span>Updating Password...</span>

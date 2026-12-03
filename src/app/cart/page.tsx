@@ -3,18 +3,19 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  ShoppingBag, 
-  Trash2, 
-  ArrowRight, 
-  ShieldCheck, 
-  Sparkles, 
-  ArrowLeft,
+import {
+  ShoppingBag,
+  Trash2,
+  ArrowRight,
   MapPin,
-  Tag,
-  AlertCircle
+  Sparkles,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 export default function CartPage() {
   const router = useRouter();
@@ -24,117 +25,126 @@ export default function CartPage() {
     (sum, item) => sum + item.product.sellingPrice * item.quantity,
     0
   );
-  const deliveryFee = 0; // Campus handover has 0 delivery fee for students!
-  const platformFee = 20; // ₹20 flat platform fee per transaction
+  const deliveryFee = 0;
+  const platformFee = 20;
   const totalAmount = subtotal + deliveryFee + platformFee;
-
   const hasSoldItems = cart.some((item) => item.product.status === 'sold');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Page Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+    <div className="space-y-6">
+      <div className="flex items-center justify-between pb-4 border-b border-border">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight">
-            Shopping Cart
+          <h1 className="text-2xl sm:text-[32px] font-bold font-heading text-heading tracking-tight">
+            My Cart
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Review your selected educational items before campus handover checkout.
+          <p className="text-xs sm:text-sm text-muted mt-1">
+            Review items before safe campus handover checkout.
           </p>
         </div>
 
         {cart.length > 0 && (
           <button
+            type="button"
             onClick={clearCart}
-            className="text-xs text-rose-600 hover:underline flex items-center"
+            className="text-xs font-semibold text-muted hover:text-error transition-colors"
           >
-            <Trash2 className="w-3.5 h-3.5 mr-1" />
             Clear Cart
           </button>
         )}
       </div>
 
-      {hasSoldItems && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center space-x-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>One or more items in your cart have already been sold. Please remove them to proceed.</span>
-        </div>
-      )}
-
       {cart.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-4">
-            <ShoppingBag className="w-8 h-8" />
-          </div>
-          <h3 className="font-bold text-navy-900 text-base">Your Cart is Currently Empty</h3>
-          <p className="text-xs text-slate-500 mt-1 mb-6">
-            Explore textbooks, scientific calculators, and lab tools listed by students at your campus.
-          </p>
-          <Link
-            href="/buy"
-            className="px-6 py-2.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white rounded-xl text-xs font-black transition inline-flex items-center space-x-1.5 shadow-emerald"
-          >
-            <span>Explore Marketplace</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+        <div className="py-8">
+          <EmptyState
+            icon={<ShoppingBag className="w-7 h-7" />}
+            title="Your Cart is Empty"
+            description="Explore textbooks, scientific calculators, and lab tools listed by students at your campus."
+            actionLabel="Explore Marketplace"
+            actionHref="/buy"
+          />
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Cart Items List */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Cart Items */}
           <div className="lg:col-span-2 space-y-4">
             {cart.map((item) => (
               <div
                 key={item.product.id}
-                className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                className="p-4 bg-surface rounded-2xl border border-border shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center gap-4 min-w-0">
                   <img
                     src={item.product.images[0]}
                     alt={item.product.title}
-                    className="w-20 h-20 rounded-xl object-cover border border-slate-100 shrink-0"
+                    className="w-20 h-20 rounded-xl object-cover border border-border shrink-0"
                   />
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
-                        {item.product.categoryName}
-                      </span>
-                      <span className="text-[10px] text-slate-400">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="sage">{item.product.categoryName}</Badge>
+                      <span className="text-[11px] text-muted">
                         Condition: {item.product.condition}
                       </span>
                     </div>
 
-                    <h3 className="font-bold text-navy-900 text-sm mt-1 line-clamp-1">
+                    <Link
+                      href={`/product/${item.product.id}`}
+                      className="font-semibold text-heading text-sm hover:text-primary transition-colors line-clamp-1 block"
+                    >
                       {item.product.title}
-                    </h3>
+                    </Link>
 
-                    <p className="text-xs text-slate-500 mt-0.5 flex items-center">
-                      <MapPin className="w-3 h-3 mr-1 text-slate-400" />
-                      Seller: {item.product.sellerName} ({item.product.institutionName})
+                    <p className="text-xs text-muted flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 text-primary shrink-0" />
+                      <span className="truncate">
+                        {item.product.sellerName} • {item.product.institutionName}
+                      </span>
                     </p>
 
                     {item.product.status === 'sold' && (
-                      <span className="inline-block mt-1 text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
-                        Item Sold - Please Remove
-                      </span>
+                      <Badge variant="error">Item Sold — Please Remove</Badge>
                     )}
                   </div>
                 </div>
 
-                {/* Price & Quantity Controls */}
-                <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto space-x-6">
-                  <div className="text-right">
-                    <p className="text-base font-extrabold text-navy-900">
+                {/* Quantity & Price */}
+                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                  <div className="flex items-center border border-border rounded-xl bg-surface-secondary">
+                    <button
+                      type="button"
+                      onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
+                      aria-label="Decrease quantity"
+                      className="p-2 text-muted hover:text-heading"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-2.5 text-xs font-semibold text-heading">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
+                      aria-label="Increase quantity"
+                      className="p-2 text-muted hover:text-heading"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="text-right min-w-[72px]">
+                    <p className="text-base font-bold font-heading text-heading">
                       ₹{(item.product.sellingPrice * item.quantity).toLocaleString('en-IN')}
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-muted">
                       ₹{item.product.sellingPrice} each
                     </p>
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => removeFromCart(item.product.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 rounded-lg transition"
+                    className="p-2 text-muted hover:text-error rounded-lg transition-colors"
                     title="Remove item"
+                    aria-label="Remove item"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -143,52 +153,57 @@ export default function CartPage() {
             ))}
           </div>
 
-          {/* Order Summary Card */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6 h-fit sticky top-24">
-            <h2 className="font-extrabold text-navy-900 text-base pb-3 border-b border-slate-100">
+          {/* Summary Card */}
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5 h-fit sticky top-24">
+            <h2 className="font-semibold font-heading text-heading text-lg pb-3 border-b border-border">
               Order Summary
             </h2>
 
-            <div className="space-y-3 text-xs text-slate-600">
+            <div className="space-y-3 text-xs sm:text-sm text-body">
               <div className="flex justify-between">
-                <span>Items Subtotal ({cart.length} item{cart.length > 1 ? 's' : ''}):</span>
-                <span className="font-semibold text-navy-900">₹{subtotal.toLocaleString('en-IN')}</span>
+                <span>
+                  Subtotal ({cart.reduce((s, i) => s + i.quantity, 0)} items)
+                </span>
+                <span className="font-semibold text-heading">
+                  ₹{subtotal.toLocaleString('en-IN')}
+                </span>
               </div>
 
               <div className="flex justify-between">
-                <span>Campus Peer Handover Fee:</span>
-                <span className="font-semibold text-emerald-600">FREE (₹0)</span>
+                <span>Campus Peer Handover</span>
+                <span className="font-semibold text-success">FREE (₹0)</span>
               </div>
 
               <div className="flex justify-between">
-                <span>Platform Fee:</span>
-                <span className="font-semibold text-navy-900">₹{platformFee}</span>
+                <span>Platform Fee</span>
+                <span className="font-semibold text-heading">₹{platformFee}</span>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex justify-between text-sm font-extrabold text-navy-900">
-                <span>Total Amount:</span>
-                <span className="text-[#10B981] text-base font-black">₹{totalAmount.toLocaleString('en-IN')}</span>
+              <div className="pt-3 border-t border-border flex justify-between text-base font-bold font-heading text-heading">
+                <span>Total Amount</span>
+                <span className="text-primary">₹{totalAmount.toLocaleString('en-IN')}</span>
               </div>
             </div>
 
-            <div className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl text-[11px] text-[#065F46] space-y-1">
-              <div className="flex items-center font-bold">
-                <Sparkles className="w-3.5 h-3.5 text-[#10B981] mr-1" />
-                <span>Zero Risk Campus Handover</span>
+            <div className="p-3.5 bg-primary-soft/60 border border-primary/20 rounded-xl text-xs text-heading space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-primary">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Verified Campus Handover</span>
               </div>
-              <p className="text-slate-600 leading-tight">
-                Funds are held in escrow until you verify the physical item condition on campus.
+              <p className="text-body text-[11px] leading-relaxed">
+                Inspect item condition in person at a designated campus handover spot before confirming.
               </p>
             </div>
 
-            <button
+            <Button
+              size="lg"
+              className="w-full"
               onClick={() => router.push('/checkout')}
               disabled={hasSoldItems}
-              className="w-full py-3.5 bg-[#10B981] hover:bg-[#059669] text-[#0B1F33] hover:text-white rounded-xl text-xs font-black transition shadow-emerald flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               <span>Proceed to Checkout</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       )}

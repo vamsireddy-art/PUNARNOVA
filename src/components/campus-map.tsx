@@ -199,21 +199,21 @@ export function CampusLocationMap({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition hover:border-slate-300">
+    <div className="bg-surface rounded-2xl border border-border/80 shadow-sm overflow-hidden transition hover:border-slate-300">
       {/* Header bar */}
-      <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+      <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-secondary/50">
         <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#10B981] flex items-center justify-center border border-[#A7F3D0]">
+          <div className="w-8 h-8 rounded-lg bg-primary-soft text-primary flex items-center justify-center border border-primary/25">
             <Compass className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[#0B1F33] flex items-center space-x-1.5">
+            <h3 className="text-sm font-bold text-heading flex items-center space-x-1.5">
               <span>Campus Proximity Radar</span>
-              <span className="text-[10px] font-bold bg-[#ECFDF5] text-[#065F46] px-2 py-0.5 rounded-full border border-[#A7F3D0]">
+              <span className="text-[10px] font-bold bg-primary-soft text-primary px-2 py-0.5 rounded-full border border-primary/25">
                 Leaflet OpenStreetMap
               </span>
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               {locationStatus === 'detecting' && 'Detecting your approximate GPS position...'}
               {locationStatus === 'detected' && `GPS Location detected: ${userCoords[0].toFixed(3)}°N, ${userCoords[1].toFixed(3)}°E`}
               {locationStatus === 'fallback' && (selectedCampus ? `Synced to ${selectedCampus.name}` : 'Using default campus coverage')}
@@ -225,28 +225,28 @@ export function CampusLocationMap({
           <button
             type="button"
             onClick={handleLocateMe}
-            className="inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-[#0B1F33] text-[#0B1F33] hover:bg-[#ECFDF5] hover:border-[#10B981] transition shadow-xs cursor-pointer"
+            className="inline-flex items-center space-x-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-surface border border-[#0B1F33] text-heading hover:bg-primary-soft hover:border-primary transition shadow-xs cursor-pointer"
           >
-            <Navigation className="w-3.5 h-3.5 text-[#10B981]" />
+            <Navigation className="w-3.5 h-3.5 text-primary" />
             <span>Auto-Locate Me</span>
           </button>
         </div>
       </div>
 
       {/* Map DOM Container */}
-      <div className="relative h-64 sm:h-72 w-full bg-slate-100">
+      <div className="relative h-64 sm:h-72 w-full bg-surface-secondary">
         {!isClient && (
-          <div className="h-full w-full flex items-center justify-center text-xs text-slate-400">
+          <div className="h-full w-full flex items-center justify-center text-xs text-muted">
             <span>Loading campus map tiles...</span>
           </div>
         )}
         <div ref={mapContainerRef} className="h-full w-full z-10" />
 
         {/* Floating map badge info */}
-        <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-200/80 shadow-sm text-[11px] text-slate-600 flex items-center space-x-2 pointer-events-none">
+        <div className="absolute bottom-3 left-3 z-[400] bg-surface/95 backdrop-blur-md px-3 py-1.5 rounded-lg border border-border/80 shadow-sm text-[11px] text-body flex items-center space-x-2 pointer-events-none">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>
-            Active zone: <strong className="text-slate-800">{selectedCampus ? selectedCampus.name : 'All Campuses (Nationwide)'}</strong>
+            Active zone: <strong className="text-heading">{selectedCampus ? selectedCampus.name : 'All Campuses (Nationwide)'}</strong>
           </span>
         </div>
       </div>

@@ -5,87 +5,93 @@ import { ShieldCheck, Leaf } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="bg-[#0B1F33] text-slate-300 text-xs border-t border-[#132B45] pt-12 pb-24 md:pb-12">
+    <footer className="bg-surface-secondary text-body text-xs border-t border-border pt-10 pb-24 md:pb-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           {/* Brand & Purpose */}
-          <div className="space-y-3 md:col-span-1">
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-xl overflow-hidden border border-[#1E3E61] bg-[#071422] shrink-0 p-1">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl overflow-hidden border border-border bg-surface shrink-0 p-0.5">
                 <Image
                   src="/logo.png"
                   alt="PunarNova Logo"
-                  width={36}
-                  height={36}
+                  width={32}
+                  height={32}
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div className="leading-tight">
-                <span className="text-base font-extrabold text-white tracking-tight">
-                  Punar<span className="text-[#10B981]">Nova</span>
+              <div>
+                <span className="text-base font-bold font-heading text-heading tracking-tight block">
+                  Punar<span className="text-primary">Nova</span>
                 </span>
-                <span className="text-[10px] block text-slate-400 tracking-wider">
-                  Verified Campus Network
+                <span className="text-[10px] text-muted block">
+                  Reuse More. Waste Less.
                 </span>
               </div>
             </div>
-            <p className="text-slate-400 leading-relaxed text-xs">
-              Peer-to-peer university educational marketplace. Buy, sell, and swap verified curriculum textbooks, calculators, and instruments with students at your institution.
+            <p className="text-muted leading-relaxed text-xs">
+              Student-focused second-hand educational marketplace. Buy, sell, and swap verified textbooks, calculators, and lab tools within your campus.
             </p>
-            <div className="flex items-center space-x-2 text-slate-300">
-              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-              <span className="font-medium">Verified Student Community</span>
+            <div className="flex items-center gap-1.5 text-primary font-medium">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Verified Student Network</span>
             </div>
           </div>
 
-          {/* Quick Links */}
+          {/* Marketplace */}
           <div>
-            <h4 className="text-white font-bold mb-3 text-xs uppercase tracking-wider">Marketplace</h4>
-            <ul className="space-y-2">
-              <li><Link href="/buy" className="hover:text-[#10B981] transition-colors">Browse Textbooks & Gear</Link></li>
-              <li><Link href="/sell" className="hover:text-[#10B981] transition-colors">List an Item</Link></li>
-              <li><Link href="/exchange" className="hover:text-[#10B981] transition-colors">Campus Smart Swap</Link></li>
-              <li><Link href="/verification" className="hover:text-[#10B981] transition-colors">Student Verification</Link></li>
-              <li><Link href="/sustainability" className="hover:text-[#10B981] transition-colors">Environmental Ledger</Link></li>
+            <h4 className="text-heading font-semibold mb-3 text-xs uppercase tracking-wider font-heading">
+              Marketplace
+            </h4>
+            <ul className="space-y-2 text-muted">
+              <li><Link href="/buy" className="hover:text-primary transition-colors">Explore Products</Link></li>
+              <li><Link href="/sell" className="hover:text-primary transition-colors">Sell Products</Link></li>
+              <li><Link href="/exchange" className="hover:text-primary transition-colors">Smart Swap</Link></li>
+              <li><Link href="/verification" className="hover:text-primary transition-colors">Student Verification</Link></li>
+              <li><Link href="/sustainability" className="hover:text-primary transition-colors">Impact Ledger</Link></li>
             </ul>
           </div>
 
-          {/* Educational Categories */}
+          {/* Categories */}
           <div>
-            <h4 className="text-white font-bold mb-3 text-xs uppercase tracking-wider">Categories</h4>
-            <ul className="space-y-2">
-              <li><Link href="/buy?category=Engineering+Books" className="hover:text-[#10B981] transition-colors">Engineering Textbooks</Link></li>
-              <li><Link href="/buy?category=Calculators" className="hover:text-[#10B981] transition-colors">Scientific Calculators</Link></li>
-              <li><Link href="/buy?category=Medical+Books" className="hover:text-[#10B981] transition-colors">Medical & Anatomy</Link></li>
-              <li><Link href="/buy?category=Drawing+Instruments" className="hover:text-[#10B981] transition-colors">Drafting & Instruments</Link></li>
-              <li><Link href="/buy?category=Lab+Equipment" className="hover:text-[#10B981] transition-colors">Laboratory Supplies</Link></li>
+            <h4 className="text-heading font-semibold mb-3 text-xs uppercase tracking-wider font-heading">
+              Categories
+            </h4>
+            <ul className="space-y-2 text-muted">
+              <li><Link href="/buy?category=Engineering+Books" className="hover:text-primary transition-colors">Engineering Books</Link></li>
+              <li><Link href="/buy?category=Calculators" className="hover:text-primary transition-colors">Scientific Calculators</Link></li>
+              <li><Link href="/buy?category=Medical+Books" className="hover:text-primary transition-colors">Medical & Anatomy</Link></li>
+              <li><Link href="/buy?category=Drawing+Instruments" className="hover:text-primary transition-colors">Drafting & Stationery</Link></li>
+              <li><Link href="/buy?category=Lab+Equipment" className="hover:text-primary transition-colors">Electronics & Lab Tools</Link></li>
             </ul>
           </div>
 
-          {/* Trust & Safety & Indian Data Protection */}
+          {/* Privacy & Trust */}
           <div>
-            <h4 className="text-white font-bold mb-3 text-xs uppercase tracking-wider">Privacy & Trust</h4>
-            <p className="text-slate-400 leading-relaxed mb-3">
-              Built with privacy-first student protections. Institutional credentials are encrypted, verified via domain tokens, and never exposed to peers.
+            <h4 className="text-heading font-semibold mb-3 text-xs uppercase tracking-wider font-heading">
+              Campus Safety
+            </h4>
+            <p className="text-muted leading-relaxed mb-3">
+              Built with privacy-first student protections. Institutional credentials are verified and never exposed publicly.
             </p>
-            <div className="p-3.5 rounded-xl bg-[#132B45] border border-[#1E3E61] text-[11px] space-y-1">
-              <span className="text-[#10B981] font-bold flex items-center">
-                <Leaf className="w-3 h-3 mr-1" />
-                DPDP Act & Student Data Safeguards
+            <div className="p-3 rounded-xl bg-surface border border-border text-[11px] space-y-1">
+              <span className="text-primary font-semibold flex items-center gap-1">
+                <Leaf className="w-3.5 h-3.5" />
+                DPDP Act & Safe Handovers
               </span>
-              <p className="text-slate-400">
-                Peer interactions take place exclusively inside verified campus perimeters.
+              <p className="text-muted">
+                Meet at designated campus security or library handover points.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-[#132B45] pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2">
-          <p>© {new Date().getFullYear()} PunarNova Technologies. Built for sustainable campus education.</p>
-          <div className="flex space-x-4">
-            <span className="hover:text-slate-300 transition-colors">Security Safeguards</span>
-            <span className="hover:text-slate-300 transition-colors">Campus Guidelines</span>
-            <span className="hover:text-slate-300 transition-colors">Terms of Service</span>
+        <div className="border-t border-border pt-5 flex flex-col sm:flex-row items-center justify-between text-[11px] text-muted gap-2">
+          <p>© {new Date().getFullYear()} PunarNova. Reuse More. Waste Less.</p>
+          <div className="flex gap-4">
+            <Link href="/verification" className="hover:text-primary transition-colors">Verification</Link>
+            <Link href="/settings" className="hover:text-primary transition-colors">Settings</Link>
+            <Link href="/profile" className="hover:text-primary transition-colors">Profile</Link>
           </div>
         </div>
       </div>

@@ -35,12 +35,12 @@ export default function SustainabilityDashboardPage() {
     verifiedTransactionsCount,
   } = environmentalStats;
 
-  // Real campus rankings derived from completed campus orders
-  const campusRankings = allInstitutions.map((inst, index) => {
+  // Real campus rankings derived strictly from completed campus orders
+  const campusRankings = allInstitutions.map((inst) => {
     const instOrders = orders.filter(
       (o) => o.orderStatus === 'completed' && o.items.some((i) => i.product.institutionId === inst.id)
     );
-    const count = instOrders.length + (index === 0 ? 3 : index === 1 ? 2 : 1);
+    const count = instOrders.length;
     const co2 = Number((count * 2.8).toFixed(1));
     return {
       institution: inst,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -38,6 +38,18 @@ export default function ProductDetailPage() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [addedAnimation, setAddedAnimation] = useState(false);
+
+  useEffect(() => {
+    if (!product?.id || typeof window === 'undefined') return;
+    try {
+      const key = 'punarnova_recently_viewed';
+      const existing: string[] = JSON.parse(localStorage.getItem(key) || '[]');
+      const updated = [product.id, ...existing.filter((id) => id !== product.id)].slice(0, 8);
+      localStorage.setItem(key, JSON.stringify(updated));
+    } catch {
+      // ignore storage errors
+    }
+  }, [product?.id]);
 
   if (!product) {
     return (

@@ -225,18 +225,11 @@ export default function SignInPage() {
           </button>
         </form>
 
-        {/* Administrator Credentials Card */}
-        <div className="p-4 bg-surface-secondary border border-border rounded-2xl text-[11px] text-body space-y-1.5">
-          <p className="font-semibold text-primary flex items-center">
-            <ShieldCheck className="w-4 h-4 mr-1" />
-            Administrator Demo Credentials:
-          </p>
-          <div className="font-mono text-[10px] bg-surface p-2.5 rounded-xl border border-border space-y-0.5">
-            <div><span className="text-muted">Email:</span> <span className="text-heading font-semibold select-all">admin@punarnova.in</span></div>
-            <div><span className="text-muted">Password:</span> <span className="text-heading font-semibold select-all">Admin@PunarNova2026</span></div>
-          </div>
-          <p className="text-[10px] text-muted pt-0.5">
-            Students: Please sign up with your college email to create your personal account.
+        {/* Campus Trust Notice */}
+        <div className="p-3.5 bg-surface-secondary border border-border rounded-2xl text-[11px] text-body flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-muted leading-relaxed">
+            Sign in with your verified student email or institutional administrator account.
           </p>
         </div>
 

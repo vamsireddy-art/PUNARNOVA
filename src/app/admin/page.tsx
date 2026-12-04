@@ -46,13 +46,8 @@ export default function AdminDashboardPage() {
         </div>
         <h2 className="text-xl font-bold text-navy-900">Admin Clearance Required</h2>
         <p className="text-xs text-muted">
-          This portal is restricted to institutional administrators. Please sign in with administrator credentials.
+          This portal is restricted to authorized institutional administrators. Please sign in with an administrator account.
         </p>
-        <div className="p-3 bg-surface-secondary border border-border rounded-xl text-left text-xs space-y-1">
-          <p className="font-semibold text-body">Administrator Credentials:</p>
-          <p className="text-body font-mono text-[11px]">Email: admin@punarnova.in</p>
-          <p className="text-body font-mono text-[11px]">Password: Admin@PunarNova2026</p>
-        </div>
         <Link href="/auth/signin" className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black inline-block transition shadow-soft">
           Sign In as Administrator
         </Link>
@@ -61,8 +56,13 @@ export default function AdminDashboardPage() {
   }
 
   const pendingVerifications = verifications.filter((v) => v.status === 'pending');
-  const verifiedCount = verifications.filter((v) => v.status === 'verified').length + 842;
-  const totalSales = orders.reduce((sum, o) => sum + o.totalAmount, 0) + 482500;
+  const verifiedCount = verifications.filter((v) => v.status === 'verified').length;
+  const totalSales = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const uniqueUsersCount = new Set([
+    ...verifications.map((v) => v.userEmail || v.userId),
+    ...products.map((p) => p.sellerId),
+    ...orders.map((o) => o.buyerId),
+  ]).size;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -95,8 +95,8 @@ export default function AdminDashboardPage() {
             <span className="text-xs font-bold text-body">Total Registered Users</span>
             <Users className="w-4 h-4 text-brand-blue" />
           </div>
-          <p className="text-2xl font-extrabold text-navy-900">1,420</p>
-          <p className="text-[11px] text-emerald-600 font-medium mt-1">890 Active Students</p>
+          <p className="text-2xl font-extrabold text-navy-900">{uniqueUsersCount}</p>
+          <p className="text-[11px] text-emerald-600 font-medium mt-1">Active Platform Participants</p>
         </div>
 
         <div className="p-4 bg-surface rounded-2xl border border-border shadow-sm">

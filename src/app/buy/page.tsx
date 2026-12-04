@@ -29,6 +29,8 @@ function BuyMarketplaceContent() {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedCondition, setSelectedCondition] = useState<string>('all');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
+  const [selectedSemester, setSelectedSemester] = useState<string>('all');
   const [selectedInstitution, setSelectedInstitution] = useState<string>(
     selectedCampus ? selectedCampus.id : 'all'
   );
@@ -57,6 +59,18 @@ function BuyMarketplaceContent() {
 
         if (selectedCategory && p.categoryName !== selectedCategory) return false;
         if (selectedCondition !== 'all' && p.condition !== selectedCondition) return false;
+        if (
+          selectedDepartment !== 'all' &&
+          (!p.subject || !p.subject.toLowerCase().includes(selectedDepartment.toLowerCase()))
+        ) {
+          return false;
+        }
+        if (
+          selectedSemester !== 'all' &&
+          (!p.semester || !p.semester.toLowerCase().includes(selectedSemester.toLowerCase()))
+        ) {
+          return false;
+        }
         if (selectedInstitution !== 'all' && p.institutionId !== selectedInstitution) return false;
 
         const dealScore =
@@ -99,6 +113,8 @@ function BuyMarketplaceContent() {
     searchQuery,
     selectedCategory,
     selectedCondition,
+    selectedDepartment,
+    selectedSemester,
     selectedInstitution,
     dealFilter,
     exchangeOnly,
@@ -111,6 +127,8 @@ function BuyMarketplaceContent() {
     setSearchQuery('');
     setSelectedCategory('');
     setSelectedCondition('all');
+    setSelectedDepartment('all');
+    setSelectedSemester('all');
     setSelectedInstitution('all');
     setDealFilter('all');
     setExchangeOnly(false);
@@ -197,6 +215,40 @@ function BuyMarketplaceContent() {
                   {cat.name}
                 </option>
               ))}
+            </select>
+          </div>
+
+          {/* Department / Subject */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-heading">Department / Subject</label>
+            <select
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+              className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Departments</option>
+              <option value="Computer Science">Computer Science / IT</option>
+              <option value="Engineering">Engineering &amp; Mechanics</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Medical">Medical &amp; Anatomy</option>
+              <option value="Physics">Physics &amp; Electronics</option>
+              <option value="Chemistry">Chemistry &amp; Lab</option>
+            </select>
+          </div>
+
+          {/* Semester */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-heading">Semester</label>
+            <select
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+              className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Semesters</option>
+              <option value="1">Semester 1–2 (First Year)</option>
+              <option value="3">Semester 3–4 (Second Year)</option>
+              <option value="5">Semester 5–6 (Third Year)</option>
+              <option value="7">Semester 7–8 (Final Year)</option>
             </select>
           </div>
 

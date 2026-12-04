@@ -24,6 +24,7 @@ const config: Config = {
           DEFAULT: "var(--secondary)",
         },
         "accent-sage": "var(--accent-sage)",
+        gold: "var(--gold-accent)",
         background: "var(--background)",
         sidebar: "var(--sidebar)",
         surface: {

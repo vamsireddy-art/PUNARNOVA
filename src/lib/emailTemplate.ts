@@ -9,16 +9,16 @@ export function generateOtpEmailHtml(otp: string, expiryMinutes: number = 5): st
   <meta charset="utf-8">
   <title>Verify Your PunarNova Account</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b; }
-    .container { max-width: 520px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
-    .header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); padding: 32px 24px; text-align: center; color: #ffffff; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FFFBEB; margin: 0; padding: 24px; color: #1F2937; }
+    .container { max-width: 520px; margin: 0 auto; background: #FFFFFF; border-radius: 16px; border: 1px solid #E5E7EB; overflow: hidden; box-shadow: 0 4px 12px rgba(22,101,52,0.08); }
+    .header { background: #166534; padding: 32px 24px; text-align: center; color: #FFFFFF; }
     .header h1 { margin: 0; font-size: 24px; letter-spacing: -0.5px; }
-    .header p { margin: 6px 0 0; font-size: 13px; color: #94a3b8; }
+    .header p { margin: 6px 0 0; font-size: 13px; color: #DCFCE7; }
     .content { padding: 32px 24px; }
-    .otp-box { text-align: center; margin: 28px 0; background: #f1f5f9; padding: 20px; border-radius: 12px; border: 1px dashed #cbd5e1; }
-    .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #2563eb; font-family: monospace; }
-    .warning { font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 20px; border-top: 1px solid #f1f5f9; padding-top: 16px; }
-    .footer { text-align: center; font-size: 11px; color: #94a3b8; padding: 16px 24px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+    .otp-box { text-align: center; margin: 28px 0; background: #F5F5EB; padding: 20px; border-radius: 12px; border: 1px dashed #A7C4A0; }
+    .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #166534; font-family: monospace; }
+    .warning { font-size: 12px; color: #6B7280; line-height: 1.5; margin-top: 20px; border-top: 1px solid #E5E7EB; padding-top: 16px; }
+    .footer { text-align: center; font-size: 11px; color: #6B7280; padding: 16px 24px; background: #F5F5EB; border-top: 1px solid #E5E7EB; }
   </style>
 </head>
 <body>

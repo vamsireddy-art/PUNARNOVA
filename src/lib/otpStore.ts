@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { createHash } from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
 export interface OtpRecord {
   email: string;
@@ -11,7 +13,6 @@ export interface OtpRecord {
   createdAt: string; // ISO string
 }
 
-// Global in-memory cache shared across warm serverless container invocations
 declare global {
   // eslint-disable-next-line no-var
   var __memoryOtpStore: Record<string, OtpRecord> | undefined;
@@ -21,10 +22,24 @@ if (!globalThis.__memoryOtpStore) {
   globalThis.__memoryOtpStore = {};
 }
 
-/**
- * Get writable path for OTP persistence.
- * On Vercel / AWS Lambda, process.cwd() is strictly read-only; os.tmpdir() (/tmp) must be used.
- */
+const BUCKET_NAME = 'punarnova-otp-store';
+
+function getSupabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !serviceKey || url.includes('xyzcompany')) {
+    return null;
+  }
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getEmailObjectKey(normalizedEmail: string): string {
+  const hash = createHash('sha256').update(normalizedEmail).digest('hex');
+  return `${hash}.json`;
+}
+
 function getStoreFilePath(): string {
   try {
     if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NODE_ENV === 'production') {
@@ -36,10 +51,7 @@ function getStoreFilePath(): string {
   return path.join(process.cwd(), '.otp_store.json');
 }
 
-/**
- * Read the store from disk and/or global memory
- */
-function readStore(): Record<string, OtpRecord> {
+function readLocalStore(): Record<string, OtpRecord> {
   const memStore = globalThis.__memoryOtpStore || {};
   const filePath = getStoreFilePath();
 
@@ -47,29 +59,70 @@ function readStore(): Record<string, OtpRecord> {
     if (fs.existsSync(filePath)) {
       const content = fs.readFileSync(filePath, 'utf-8');
       const parsed = JSON.parse(content || '{}');
-      // Merge disk and memory (disk overrides if newer)
       return { ...memStore, ...parsed };
     }
-  } catch (err) {
-    // If filesystem read is restricted, return in-memory store
+  } catch {
+    // fallback
   }
 
   return { ...memStore };
 }
 
-/**
- * Write to both disk and global memory
- */
-function writeStore(data: Record<string, OtpRecord>): void {
-  // 1. Update in-memory cache
+function writeLocalStore(data: Record<string, OtpRecord>): void {
   globalThis.__memoryOtpStore = { ...data };
-
-  // 2. Persist to disk (tmpdir on Vercel, cwd in local dev)
   const filePath = getStoreFilePath();
   try {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+  } catch {
+    // ignore read-only fs
+  }
+}
+
+async function writeRemoteRecord(normalizedEmail: string, record: OtpRecord): Promise<void> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  try {
+    const { data: buckets } = await admin.storage.listBuckets();
+    const exists = buckets?.some((b) => b.name === BUCKET_NAME);
+    if (!exists) {
+      await admin.storage.createBucket(BUCKET_NAME, { public: false });
+    }
+    const key = getEmailObjectKey(normalizedEmail);
+    await admin.storage
+      .from(BUCKET_NAME)
+      .upload(key, JSON.stringify(record), {
+        contentType: 'application/json',
+        upsert: true,
+      });
   } catch (err) {
-    console.warn('[OtpStore] Disk write notice (using memory store):', err);
+    console.warn('[OtpStore] Supabase storage write warning:', err);
+  }
+}
+
+async function readRemoteRecord(normalizedEmail: string): Promise<OtpRecord | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return null;
+  try {
+    const key = getEmailObjectKey(normalizedEmail);
+    const { data, error } = await admin.storage.from(BUCKET_NAME).download(key);
+    if (!error && data) {
+      const text = await data.text();
+      return JSON.parse(text) as OtpRecord;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function deleteRemoteRecord(normalizedEmail: string): Promise<void> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  try {
+    const key = getEmailObjectKey(normalizedEmail);
+    await admin.storage.from(BUCKET_NAME).remove([key]);
+  } catch {
+    // ignore
   }
 }
 
@@ -90,11 +143,11 @@ export async function saveOtp(email: string, otpHash: string, ttlMs: number = 5 
     createdAt: now.toISOString(),
   };
 
-  const store = readStore();
+  const store = readLocalStore();
   store[normalizedEmail] = record;
-  writeStore(store);
+  writeLocalStore(store);
 
-  console.log(`[OtpStore] Saved OTP for ${normalizedEmail}, expires at ${record.expiresAt}`);
+  await writeRemoteRecord(normalizedEmail, record);
 }
 
 /**
@@ -102,16 +155,18 @@ export async function saveOtp(email: string, otpHash: string, ttlMs: number = 5 
  */
 export async function getOtp(email: string): Promise<OtpRecord | null> {
   const normalizedEmail = email.trim().toLowerCase();
-  const store = readStore();
-  const record = store[normalizedEmail];
 
-  if (record) {
-    console.log(`[OtpStore] Found OTP record for ${normalizedEmail}, expires at ${record.expiresAt}`);
-  } else {
-    console.log(`[OtpStore] No OTP record found for ${normalizedEmail}`);
+  // Check remote Supabase store first so cross-lambda Vercel requests work
+  const remote = await readRemoteRecord(normalizedEmail);
+  if (remote) {
+    const store = readLocalStore();
+    store[normalizedEmail] = remote;
+    writeLocalStore(store);
+    return remote;
   }
 
-  return record || null;
+  const store = readLocalStore();
+  return store[normalizedEmail] || null;
 }
 
 /**
@@ -119,14 +174,15 @@ export async function getOtp(email: string): Promise<OtpRecord | null> {
  */
 export async function incrementAttempts(email: string): Promise<number> {
   const normalizedEmail = email.trim().toLowerCase();
-  const store = readStore();
-  const record = store[normalizedEmail];
+  const existing = await getOtp(normalizedEmail);
 
-  if (record) {
-    record.attempts = (record.attempts ?? 0) + 1;
-    store[normalizedEmail] = record;
-    writeStore(store);
-    return record.attempts;
+  if (existing) {
+    existing.attempts = (existing.attempts ?? 0) + 1;
+    const store = readLocalStore();
+    store[normalizedEmail] = existing;
+    writeLocalStore(store);
+    await writeRemoteRecord(normalizedEmail, existing);
+    return existing.attempts;
   }
 
   return 1;
@@ -137,10 +193,10 @@ export async function incrementAttempts(email: string): Promise<number> {
  */
 export async function deleteOtp(email: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
-  const store = readStore();
+  const store = readLocalStore();
   delete store[normalizedEmail];
-  writeStore(store);
-  console.log(`[OtpStore] Cleared OTP for ${normalizedEmail}`);
+  writeLocalStore(store);
+  await deleteRemoteRecord(normalizedEmail);
 }
 
 /**

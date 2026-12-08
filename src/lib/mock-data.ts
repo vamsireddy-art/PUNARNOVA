@@ -481,11 +481,11 @@ export const MOCK_PRODUCTS: Product[] = [
     suggestedMaxPrice: 500,
     aiConfidenceScore: 97.0,
     dealScore: {
-      grade: 'Great Value',
-      percentageBelowMedian: 55.7,
+      grade: 'Steal Deal',
+      percentageBelowMedian: 44,
       categoryMedianPrice: 750,
       scoreOutOf100: 88,
-      assessmentNote: 'Tested angles and alignment intact; 55% cheaper than campus stationery shop.',
+      assessmentNote: 'Priced 44% below campus category median (₹750) and 56% off retail (₹950).',
     },
     images: [
       'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',

@@ -1,30 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  Upload, 
-  Sparkles, 
-  CheckCircle2, 
-  ArrowRight, 
-  ArrowLeft, 
-  ShieldCheck, 
-  AlertCircle, 
-  DollarSign, 
-  Layers, 
-  HelpCircle, 
-  Eye, 
+import {
+  Upload,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  AlertCircle,
   X,
-  FileCheck,
-  TrendingUp,
-  Cpu,
-  Lock,
   Scan,
   Repeat,
-  MapPin,
-  Zap,
-  BookOpen
+  RefreshCw,
+  Info,
+  RotateCcw,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { MOCK_CATEGORIES } from '@/lib/mock-data';
@@ -33,58 +23,225 @@ import { requestPricePrediction, requestImageAnalysis } from '@/lib/ml-client';
 import { VerificationModal } from '@/components/verification-modal';
 import { BookScannerModal } from '@/components/book-scanner-modal';
 import { calculateDealScore } from '@/lib/deal-score';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+
+const EMPTY_FORM = {
+  title: '',
+  category: 'Engineering Books',
+  brand: '',
+  author: '',
+  edition: '',
+  isbn: '',
+  subject: '',
+  semester: '',
+  modelNumber: '',
+  originalPrice: '',
+  usageMonths: '6',
+  condition: 'Good' as ProductCondition,
+  hasDamages: false,
+  damageNotes: '',
+  hasAccessories: true,
+  hasPackaging: false,
+  stock: '1',
+  pickupSpotId: '',
+  pickupNotes: '',
+  deliveryAvailable: true,
+  isExchangeAvailable: false,
+  exchangeWantedNotes: '',
+  description: '',
+};
+
+const DEMO_IMAGES = [
+  'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80',
+];
+
+const DEMO_FORM = {
+  title: 'Introduction to Algorithms (CLRS)',
+  category: 'Engineering Books',
+  brand: 'MIT Press',
+  author: 'Thomas H. Cormen, Charles E. Leiserson',
+  edition: '4th Edition',
+  isbn: '978-0262046305',
+  subject: 'Computer Science / Algorithms',
+  semester: 'Semester 3-4',
+  modelNumber: '',
+  originalPrice: '2499',
+  usageMonths: '10',
+  condition: 'Excellent' as ProductCondition,
+  hasDamages: false,
+  damageNotes: 'Clean pages, no torn binding, minor pencil underline on chapter 2',
+  hasAccessories: true,
+  hasPackaging: false,
+  stock: '1',
+  pickupSpotId: '',
+  pickupNotes: 'Central Library Foyer or Student Activity Center',
+  deliveryAvailable: true,
+  isExchangeAvailable: true,
+  exchangeWantedNotes: 'Looking to swap for Operating Systems (Silberschatz) or GATE CS guide',
+  description:
+    'CLRS 4th International edition. Essential for algorithm design, graph theories, dynamic programming and campus placements.',
+};
+
+const STEPS = [
+  { num: 1, label: 'Photos' },
+  { num: 2, label: 'Product Details' },
+  { num: 3, label: 'Condition Review' },
+  { num: 4, label: 'Price' },
+  { num: 5, label: 'Review & Publish' },
+];
 
 export default function SellWizardPage() {
   const router = useRouter();
   const { currentUser, selectedCampus, addProduct, allInstitutions, products } = useAppStore();
 
   const [currentStep, setCurrentStep] = useState<number>(1);
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
 
-  // Step 1: Upload Images (1-5 real item images)
-  const [images, setImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80',
-  ]);
+  const [images, setImages] = useState<string[]>([]);
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [stepError, setStepError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Step 2: Questionnaire & Academic Details
-  const [formData, setFormData] = useState({
-    title: 'Introduction to Algorithms (CLRS)',
-    category: 'Engineering Books',
-    brand: 'MIT Press',
-    author: 'Thomas H. Cormen, Charles E. Leiserson',
-    edition: '4th Edition',
-    isbn: '978-0262046305',
-    subject: 'Computer Science / Algorithms',
-    semester: 'Semester 3-4',
-    modelNumber: '',
-    originalPrice: 2499,
-    purchaseDate: '2024-01',
-    usageMonths: 10,
-    condition: 'Excellent' as ProductCondition,
-    hasDamages: false,
-    damageNotes: 'Clean pages, no torn binding, minor pencil underline on chapter 2',
-    hasAccessories: true,
-    hasPackaging: false,
-    pickupSpotId: selectedCampus?.safeHandoverSpots[0]?.id || '',
-    pickupNotes: 'Central Library Foyer or Student Activity Center',
-    deliveryAvailable: true,
-    isExchangeAvailable: true,
-    exchangeWantedNotes: 'Looking to swap for Operating Systems (Silberschatz) or GATE CS guide',
-    description: 'Original CLRS 4th International edition. Essential for algorithm design, graph theories, dynamic programming and campus placements.',
-  });
+  // Draft recovery state
+  const [hasSavedDraft, setHasSavedDraft] = useState(false);
+  const draftKey = currentUser ? `punarnova_sell_draft_${currentUser.id}` : null;
 
-  // Step 3: AI Vision Scan Results
+  // Step 3: Condition / Image Review
   const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
   const [visionScan, setVisionScan] = useState<AIImageScanResult | null>(null);
+  const [isAnalysisStale, setIsAnalysisStale] = useState(false);
 
-  // Step 4 & 5: ML Price Prediction
+  // Step 4: Price Valuation
   const [isPredicting, setIsPredicting] = useState(false);
+  const [predictionError, setPredictionError] = useState('');
   const [prediction, setPrediction] = useState<AIPricePredictionResult | null>(null);
-  const [customPriceChosen, setCustomPriceChosen] = useState(false);
-  const [finalPrice, setFinalPrice] = useState<number>(1150);
+  const [finalPrice, setFinalPrice] = useState<string>('');
 
-  // Apply OCR / Book Scanner Data
+  // Check if user has a saved draft on mount
+  useEffect(() => {
+    if (!draftKey || typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed.formData?.title || parsed.images?.length > 0)) {
+          setHasSavedDraft(true);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [draftKey]);
+
+  // Auto-save real user draft (never save demo mode as real draft)
+  useEffect(() => {
+    if (!draftKey || isDemoMode || typeof window === 'undefined') return;
+    if (!formData.title && images.length === 0 && !formData.description) return;
+    try {
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          userId: currentUser?.id,
+          images,
+          formData,
+          finalPrice,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [draftKey, isDemoMode, currentUser?.id, images, formData, finalPrice]);
+
+  // Invalidate prior AI analysis whenever material inputs change
+  const markStaleIfAnalyzed = () => {
+    if (visionScan || prediction) {
+      setIsAnalysisStale(true);
+    }
+  };
+
+  const handleRestoreDraft = () => {
+    if (!draftKey || typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed.userId === currentUser?.id) {
+        setIsDemoMode(false);
+        setImages(parsed.images || []);
+        setFormData({ ...EMPTY_FORM, ...parsed.formData });
+        if (parsed.finalPrice) setFinalPrice(parsed.finalPrice);
+        setHasSavedDraft(false);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDiscardDraft = () => {
+    if (draftKey && typeof window !== 'undefined') {
+      localStorage.removeItem(draftKey);
+    }
+    setHasSavedDraft(false);
+  };
+
+  const handleStartDemo = () => {
+    setIsDemoMode(true);
+    setImages(DEMO_IMAGES);
+    setFormData(DEMO_FORM);
+    setStepError('');
+    setFieldErrors({});
+    setVisionScan(null);
+    setPrediction(null);
+    setIsAnalysisStale(false);
+    setFinalPrice('');
+    setCurrentStep(1);
+  };
+
+  const handleExitDemo = () => {
+    setIsDemoMode(false);
+    setImages([]);
+    setFormData(EMPTY_FORM);
+    setStepError('');
+    setFieldErrors({});
+    setVisionScan(null);
+    setPrediction(null);
+    setIsAnalysisStale(false);
+    setFinalPrice('');
+    setCurrentStep(1);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    setStepError('');
+
+    const remaining = 5 - images.length;
+    const selected = Array.from(files).slice(0, remaining);
+    for (const file of selected) {
+      if (!file.type.startsWith('image/')) {
+        setStepError('Only JPG, PNG, or WebP image files are supported.');
+        continue;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setStepError('Each image must be smaller than 5 MB.');
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setImages((prev) => [...prev, reader.result as string].slice(0, 5));
+          markStaleIfAnalyzed();
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleApplyScannerData = (scanned: {
     title: string;
     author?: string;
@@ -98,59 +255,125 @@ export default function SellWizardPage() {
       edition: scanned.edition || prev.edition,
       isbn: scanned.isbn || prev.isbn,
     }));
+    markStaleIfAnalyzed();
   };
 
-  // Trigger Step 3: Run AI Computer Vision scan
-  const handleProceedToScan = async () => {
-    setCurrentStep(3);
+  const validateStep1 = () => {
+    if (images.length === 0) {
+      setStepError('Please upload at least 1 real product photograph before continuing (or click "Try a Demo").');
+      return false;
+    }
+    setStepError('');
+    return true;
+  };
+
+  const validateStep2 = () => {
+    const errors: Record<string, string> = {};
+    if (!formData.title.trim()) errors.title = 'Product title is required.';
+    const orig = Number(formData.originalPrice);
+    if (!orig || orig <= 0) errors.originalPrice = 'Enter a valid original retail price (> ₹0).';
+    if (!formData.description.trim() || formData.description.trim().length < 15) {
+      errors.description = 'Please enter a brief description (at least 15 characters).';
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const runConditionReview = async () => {
     setIsScanning(true);
-    const result = await requestImageAnalysis(images.length, formData.category, formData.condition);
-    setVisionScan(result);
-    setIsScanning(false);
+    setScanError('');
+    try {
+      const result = await requestImageAnalysis(
+        images.length,
+        formData.category,
+        formData.condition
+      );
+      setVisionScan({
+        ...result,
+        provenance: isDemoMode ? 'demo' : result.provenance,
+      });
+      setIsAnalysisStale(false);
+    } catch (err: any) {
+      setScanError(err?.message || 'Unable to run condition analysis. Please confirm condition manually.');
+    } finally {
+      setIsScanning(false);
+    }
   };
 
-  // Trigger Step 4 & 5: Run ML Price Prediction
-  const handleProceedToPrediction = async () => {
-    setCurrentStep(4);
+  const handleProceedToStep3 = async () => {
+    if (!validateStep2()) return;
+    setCurrentStep(3);
+    await runConditionReview();
+  };
+
+  const runPricePrediction = async () => {
     setIsPredicting(true);
-    const result = await requestPricePrediction({
-      category: formData.category,
-      originalPrice: Number(formData.originalPrice),
-      ageMonths: Number(formData.usageMonths),
-      condition: formData.condition,
-      brand: formData.brand,
-      hasAccessories: formData.hasAccessories,
-      hasPackaging: formData.hasPackaging,
-      damageScore: formData.hasDamages ? 0.25 : 0.05,
-    });
-    setPrediction(result);
-    setFinalPrice(result.suggestedPrice);
-    setIsPredicting(false);
-    setCurrentStep(5);
+    setPredictionError('');
+    try {
+      const orig = Number(formData.originalPrice) || 0;
+      const result = await requestPricePrediction({
+        category: formData.category,
+        originalPrice: orig,
+        ageMonths: Number(formData.usageMonths) || 6,
+        condition: formData.condition,
+        brand: formData.brand,
+        hasAccessories: formData.hasAccessories,
+        hasPackaging: formData.hasPackaging,
+        damageScore: formData.hasDamages ? 0.25 : 0.05,
+      });
+      setPrediction({
+        ...result,
+        provenance: isDemoMode ? 'demo' : result.provenance,
+      });
+      if (!finalPrice) {
+        setFinalPrice(String(result.suggestedPrice));
+      }
+      setIsAnalysisStale(false);
+    } catch (err: any) {
+      setPredictionError(err?.message || 'Price estimation failed. Please enter your selling price manually.');
+    } finally {
+      setIsPredicting(false);
+    }
   };
 
-  // Deal score preview
+  const handleProceedToStep4 = async () => {
+    setCurrentStep(4);
+    await runPricePrediction();
+  };
+
+  const numericFinalPrice = Number(finalPrice) || 0;
+  const numericOriginalPrice = Number(formData.originalPrice) || 0;
+
   const previewDealScore = calculateDealScore(
-    finalPrice,
-    formData.originalPrice,
+    numericFinalPrice,
+    numericOriginalPrice,
     formData.category,
     formData.condition,
     products
   );
 
-  // Safe handover spots for current campus
-  const currentInstitution = allInstitutions.find(
-    (i) => i.id === currentUser?.institutionId || i.id === selectedCampus?.id
-  ) || allInstitutions[0];
+  const currentInstitution =
+    allInstitutions.find(
+      (i) => i.id === currentUser?.institutionId || i.id === selectedCampus?.id
+    ) || allInstitutions[0];
 
-  // Step 6: Publish Listing
   const handlePublish = () => {
+    if (isDemoMode) {
+      setStepError(
+        'Demo Mode is active. Demo listings cannot be published — click "Exit Demo & Start Fresh" to list your own item.'
+      );
+      return;
+    }
     if (!currentUser) {
       router.push('/auth/signin');
       return;
     }
     if (currentUser.verificationStatus !== 'verified') {
       setShowVerificationModal(true);
+      return;
+    }
+    if (!validateStep1() || !validateStep2() || numericFinalPrice <= 0) {
+      setStepError('Please verify all required fields and set a valid selling price.');
       return;
     }
 
@@ -161,21 +384,22 @@ export default function SellWizardPage() {
       sellerAvatar: currentUser.avatarUrl,
       sellerVerificationStatus: currentUser.verificationStatus,
       institutionId: currentUser.institutionId || selectedCampus?.id || 'inst-aditya',
-      institutionName: currentUser.institutionName || selectedCampus?.name || 'Aditya University (Surampalem)',
+      institutionName:
+        currentUser.institutionName || selectedCampus?.name || 'Aditya University (Surampalem)',
       categoryId: `cat-${Date.now()}`,
       categoryName: formData.category,
-      title: formData.title,
-      description: formData.description,
-      brand: formData.brand,
-      author: formData.author,
-      edition: formData.edition,
-      isbn: formData.isbn,
-      subject: formData.subject,
-      semester: formData.semester,
-      modelNumber: formData.modelNumber,
+      title: formData.title.trim(),
+      description: formData.description.trim(),
+      brand: formData.brand.trim(),
+      author: formData.author.trim(),
+      edition: formData.edition.trim(),
+      isbn: formData.isbn.trim(),
+      subject: formData.subject.trim(),
+      semester: formData.semester.trim(),
+      modelNumber: formData.modelNumber.trim(),
       condition: formData.condition,
-      originalPrice: Number(formData.originalPrice),
-      sellingPrice: Number(finalPrice),
+      originalPrice: numericOriginalPrice,
+      sellingPrice: numericFinalPrice,
       aiEstimatedPrice: prediction?.suggestedPrice,
       suggestedMinPrice: prediction?.minPrice,
       suggestedMaxPrice: prediction?.maxPrice,
@@ -189,617 +413,676 @@ export default function SellWizardPage() {
       pickupLocationNotes: formData.pickupNotes,
       deliveryAvailable: formData.deliveryAvailable,
       status: 'available',
-      viewCount: 1,
+      stock: Math.max(1, Number(formData.stock) || 1),
+      viewCount: 0,
       wishlistCount: 0,
       createdAt: new Date().toISOString(),
       distanceKm: 0.5,
     };
 
     addProduct(newProduct);
+    if (draftKey && typeof window !== 'undefined') {
+      localStorage.removeItem(draftKey);
+    }
     router.push(`/product/${newProduct.id}`);
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Login / Verification Warning Banner */}
+    <div className="max-w-4xl mx-auto space-y-6">
+      {/* Auth / Verification Notice */}
       {!currentUser ? (
-        <div className="p-4 bg-primary-soft border border-primary/25 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-primary shadow-sm">
-          <div className="flex items-center space-x-2">
+        <div className="p-4 bg-primary-soft border border-primary/25 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-soft">
+          <div className="flex items-center gap-2.5">
             <AlertCircle className="w-5 h-5 text-primary shrink-0" />
             <div>
-              <p className="font-bold text-heading">Sign In Required to Publish</p>
-              <p className="text-primary">
-                You must be signed in with your campus student account to publish listings on PunarNova.
+              <p className="font-semibold text-heading">Sign In Required to Publish</p>
+              <p className="text-body">
+                You can prepare your listing or try a demo now. Signing in is required before publishing.
               </p>
             </div>
           </div>
-          <Link
-            href="/auth/signin"
-            className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground font-black rounded-xl shrink-0 transition shadow-soft"
-          >
-            Sign In Now
+          <Link href="/auth/signin">
+            <Button size="sm">Sign In Now</Button>
           </Link>
         </div>
       ) : currentUser.verificationStatus !== 'verified' ? (
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900 shadow-sm">
-          <div className="flex items-center space-x-2">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+        <div className="p-4 bg-amber-500/10 border border-warning/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-soft">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 text-warning shrink-0" />
             <div>
-              <p className="font-bold">Student Verification Required to Publish</p>
-              <p className="text-amber-700">
-                You can calculate price valuations anytime, but publishing requires an approved student ID.
+              <p className="font-semibold text-heading">Student Verification Required to Publish</p>
+              <p className="text-body">
+                Prepare your listing anytime; publishing requires an approved student verification.
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowVerificationModal(true)}
-            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl shrink-0 transition"
-          >
-            Verify Student ID Now
-          </button>
+          <Button size="sm" variant="outline" onClick={() => setShowVerificationModal(true)}>
+            Verify Student ID
+          </Button>
         </div>
       ) : null}
 
-      {/* Wizard Header & Stepper */}
-      <div className="text-center space-y-2">
-        <div className="inline-flex items-center space-x-1.5 px-3 py-0.5 rounded-md bg-surface-secondary text-body text-xs font-medium border border-border">
-          <span>Campus Resale Valuation Engine</span>
+      {/* Saved Draft Banner */}
+      {hasSavedDraft && !isDemoMode && (
+        <div className="p-4 bg-surface border border-primary/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-soft">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-heading font-medium">
+              You have an unpublished listing draft saved for your account.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={handleRestoreDraft}>
+              Restore Draft
+            </Button>
+            <Button size="sm" variant="ghost" onClick={handleDiscardDraft}>
+              Discard
+            </Button>
+          </div>
         </div>
-        <h1 className="text-xl sm:text-2xl font-bold text-heading tracking-tight">
-          List Educational Product & Estimate Value
-        </h1>
-        <p className="text-xs sm:text-sm text-muted max-w-lg mx-auto">
-          Marketplace algorithms assess wear diagnostics, syllabus edition, and historical peer transactions to benchmark fair pricing.
-        </p>
+      )}
 
-        {/* 6 Step Progress Indicator */}
-        <div className="pt-4">
-          <div className="flex items-center justify-between max-w-2xl mx-auto text-[11px] font-medium text-muted">
-            {[
-              { num: 1, label: 'Photos' },
-              { num: 2, label: 'Details' },
-              { num: 3, label: 'Scan' },
-              { num: 4, label: 'Valuation' },
-              { num: 5, label: 'Pricing' },
-              { num: 6, label: 'Publish' },
-            ].map((step) => (
-              <div key={step.num} className="flex flex-col items-center">
-                <div
-                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold mb-1 transition-colors ${
-                    currentStep === step.num
-                      ? 'bg-primary text-primary-foreground ring-2 ring-primary/25'
-                      : currentStep > step.num
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-200 text-body'
-                  }`}
-                >
-                  {currentStep > step.num ? <CheckCircle2 className="w-3.5 h-3.5" /> : step.num}
+      {/* Demo Mode Banner */}
+      {isDemoMode && (
+        <div className="p-4 bg-amber-500/10 border border-warning/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-soft">
+          <div className="flex items-center gap-2">
+            <Info className="w-4 h-4 text-warning shrink-0" />
+            <div>
+              <span className="font-semibold text-heading">Demo Mode Active: </span>
+              <span className="text-body">
+                Showing sample CLRS textbook data for preview. Demo listings cannot be published.
+              </span>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={handleExitDemo}>
+            Exit Demo &amp; Start Fresh
+          </Button>
+        </div>
+      )}
+
+      {/* Header & 5-Step Progress Indicator */}
+      <div className="text-center space-y-3">
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          <Badge variant="primary">Sell Educational Product</Badge>
+          {!isDemoMode && (
+            <button
+              type="button"
+              onClick={handleStartDemo}
+              className="text-xs font-semibold text-primary hover:underline px-2 py-0.5 rounded-lg border border-primary/25 bg-primary-soft/50"
+            >
+              Try a Demo
+            </button>
+          )}
+        </div>
+        <h1 className="text-2xl sm:text-[32px] font-bold font-heading text-heading tracking-tight">
+          Create Campus Listing
+        </h1>
+
+        {/* 5-Step Progress Bar */}
+        <div className="pt-2 max-w-2xl mx-auto">
+          <div className="grid grid-cols-5 gap-2 text-[11px] font-medium">
+            {STEPS.map((step) => {
+              const isCompleted = currentStep > step.num;
+              const isCurrent = currentStep === step.num;
+              return (
+                <div key={step.num} className="flex flex-col items-center gap-1">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
+                      isCurrent
+                        ? 'bg-primary text-primary-foreground ring-2 ring-primary/25'
+                        : isCompleted
+                        ? 'bg-success text-primary-foreground'
+                        : 'bg-surface-secondary text-muted border border-border'
+                    }`}
+                  >
+                    {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : step.num}
+                  </div>
+                  <span
+                    className={`text-center leading-tight ${
+                      isCurrent ? 'text-heading font-semibold' : 'text-muted'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
                 </div>
-                <span className={currentStep === step.num ? 'text-heading font-semibold' : ''}>
-                  {step.label}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* STEP 1: UPLOAD PRODUCT IMAGES */}
+      {/* Stale Analysis Warning */}
+      {isAnalysisStale && currentStep >= 3 && (
+        <div className="p-3.5 bg-amber-500/10 border border-warning/30 rounded-xl flex items-center justify-between gap-3 text-xs">
+          <span className="text-heading font-medium">
+            Images or product details changed — prior condition/price analysis may be outdated.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => (currentStep === 3 ? runConditionReview() : runPricePrediction())}
+          >
+            Re-run Analysis
+          </Button>
+        </div>
+      )}
+
+      {stepError && (
+        <div className="p-3.5 bg-red-500/10 border border-error/30 rounded-xl text-error text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{stepError}</span>
+        </div>
+      )}
+
+      {/* STEP 1: PHOTOS */}
       {currentStep === 1 && (
-        <div className="bg-surface p-6 sm:p-7 rounded-xl border border-border shadow-xs space-y-5">
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-heading">Step 1: Upload Photographs</h2>
+              <h2 className="text-lg font-semibold font-heading text-heading">
+                1. Photos
+              </h2>
               <p className="text-xs text-muted mt-0.5">
-                Upload 1 to 5 clear photographs (Front cover, barcode, spine, and visible wear).
+                Upload 1 to 5 clear photographs of your item (front, spine, or accessories).
               </p>
             </div>
 
-            {/* Smart Book Scanner Launch Button */}
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="px-3.5 py-2 bg-surface hover:bg-slate-800 text-white rounded-lg text-xs font-medium transition-colors flex items-center space-x-1.5 shadow-xs shrink-0"
-            >
-              <Scan className="w-3.5 h-3.5" />
-              <span>Smart Book Scanner (OCR)</span>
-            </button>
+            <Button variant="outline" size="sm" onClick={() => setShowScannerModal(true)}>
+              <Scan className="w-4 h-4 text-primary" />
+              <span>Smart Book Scanner (ISBN/OCR)</span>
+            </Button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             {images.map((img, idx) => (
-              <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border border-border group bg-surface-secondary">
-                <img src={img} alt={`Uploaded item photo ${idx + 1}`} className="w-full h-full object-cover" />
+              <div
+                key={idx}
+                className="relative aspect-square rounded-xl overflow-hidden border border-border group bg-surface-secondary"
+              >
+                <img
+                  src={img}
+                  alt={`Uploaded item photo ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
                 <button
                   type="button"
-                  onClick={() => setImages(images.filter((_, i) => i !== idx))}
-                  className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-red-600 text-white rounded-full opacity-90 group-hover:opacity-100 transition shadow-xs"
-                  title="Remove photo"
+                  onClick={() => {
+                    setImages(images.filter((_, i) => i !== idx));
+                    markStaleIfAnalyzed();
+                  }}
+                  aria-label={`Remove photo ${idx + 1}`}
+                  className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-error text-white rounded-full transition"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
-                <span className="absolute bottom-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">
-                  {idx === 0 ? 'Primary' : idx === 1 ? 'Barcode' : idx === 2 ? 'Pages' : `Photo ${idx + 1}`}
-                </span>
               </div>
             ))}
 
             {images.length < 5 && (
-              <label className="aspect-square border-2 border-dashed border-slate-300 hover:border-slate-500 rounded-lg flex flex-col items-center justify-center cursor-pointer bg-surface-secondary hover:bg-surface-secondary/70 transition-colors p-4 text-center">
-                <Upload className="w-5 h-5 text-muted mb-1" />
-                <span className="text-xs font-medium text-body">Upload Photo</span>
-                <span className="text-[10px] text-muted mt-0.5">JPEG / PNG</span>
+              <label className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary bg-surface-secondary/50 hover:bg-primary-soft/30 flex flex-col items-center justify-center cursor-pointer transition text-center p-3">
+                <Upload className="w-6 h-6 text-primary mb-1.5" />
+                <span className="text-xs font-semibold text-heading">Upload Photo</span>
+                <span className="text-[10px] text-muted mt-0.5">JPG, PNG, WebP (Max 5MB)</span>
                 <input
                   type="file"
                   accept="image/*"
                   multiple
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files.length > 0) {
-                      const files = Array.from(e.target.files);
-                      files.forEach((file) => {
-                        const reader = new FileReader();
-                        reader.onload = (uploadEvent) => {
-                          if (uploadEvent.target?.result) {
-                            setImages((prev) => {
-                              if (prev.length >= 5) return prev;
-                              return [...prev, uploadEvent.target!.result as string];
-                            });
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      });
-                      e.target.value = '';
-                    }
-                  }}
+                  onChange={handleImageUpload}
                   className="hidden"
                 />
               </label>
             )}
           </div>
 
-          <div className="flex justify-between items-center pt-4 border-t border-border">
-            <span className="text-xs text-muted">
-              {images.length === 0
-                ? 'Please upload at least 1 photo to proceed.'
-                : `${images.length} photo(s) selected.`}
-            </span>
-            <button
-              onClick={() => setCurrentStep(2)}
-              disabled={images.length < 1}
-              className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors flex items-center space-x-1.5 shadow-soft"
+          <div className="flex justify-end pt-3 border-t border-border">
+            <Button
+              onClick={() => {
+                if (validateStep1()) setCurrentStep(2);
+              }}
             >
-              <span>Next: Item Details</span>
+              <span>Next: Product Details</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      {/* STEP 2: PRODUCT DETAILS & QUESTIONNAIRE */}
+      {/* STEP 2: PRODUCT DETAILS */}
       {currentStep === 2 && (
-        <div className="bg-surface p-6 sm:p-7 rounded-xl border border-border shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-heading">Step 2: Educational Product Questionnaire</h2>
-              <p className="text-xs text-muted mt-0.5">
-                Enter textbook or gear details. All fields can be manually corrected.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="px-3 py-1.5 bg-surface-secondary text-heading border border-border rounded-lg text-xs font-medium hover:bg-slate-200 transition-colors flex items-center space-x-1 shrink-0"
-            >
-              <Scan className="w-3.5 h-3.5" />
-              <span>Autofill with Scanner</span>
-            </button>
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5 text-xs">
+          <div>
+            <h2 className="text-lg font-semibold font-heading text-heading">
+              2. Product Details
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Enter accurate item specifications. You can edit any AI-scanned fields.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            {/* Title */}
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-body mb-1">1. Product / Book Title</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2 space-y-1">
+              <label className="block font-semibold text-heading">Product Title *</label>
               <input
                 type="text"
                 value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                onChange={(e) => {
+                  setFormData({ ...formData, title: e.target.value });
+                  markStaleIfAnalyzed();
+                }}
+                placeholder="e.g. Engineering Mathematics by B.S. Grewal"
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading focus:outline-none focus:border-primary"
               />
+              {fieldErrors.title && <p className="text-error text-[11px]">{fieldErrors.title}</p>}
             </div>
 
-            {/* Category */}
-            <div>
-              <label className="block font-bold text-body mb-1">2. Category</label>
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Category *</label>
               <select
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary focus:outline-none"
+                onChange={(e) => {
+                  setFormData({ ...formData, category: e.target.value });
+                  markStaleIfAnalyzed();
+                }}
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading"
               >
-                {MOCK_CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.name}>{cat.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Brand / Publisher */}
-            <div>
-              <label className="block font-bold text-body mb-1">3. Publisher / Brand</label>
-              <input
-                type="text"
-                value={formData.brand}
-                onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Author */}
-            <div>
-              <label className="block font-bold text-body mb-1">Author(s)</label>
-              <input
-                type="text"
-                value={formData.author}
-                onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                placeholder="e.g. Thomas H. Cormen"
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Edition */}
-            <div>
-              <label className="block font-bold text-body mb-1">Edition / Revision</label>
-              <input
-                type="text"
-                value={formData.edition}
-                onChange={(e) => setFormData({ ...formData, edition: e.target.value })}
-                placeholder="e.g. 4th Edition / 2024"
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* ISBN */}
-            <div>
-              <label className="block font-bold text-body mb-1">ISBN Number</label>
-              <input
-                type="text"
-                value={formData.isbn}
-                onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
-                placeholder="e.g. 978-0262046305"
-                className="w-full text-xs p-2.5 rounded-xl border border-border font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Subject / Course */}
-            <div>
-              <label className="block font-bold text-body mb-1">Subject / Semester</label>
-              <input
-                type="text"
-                value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                placeholder="e.g. Data Structures / Sem 3"
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Original Purchase Price */}
-            <div>
-              <label className="block font-bold text-body mb-1">4. Original Purchase Price (₹ INR)</label>
-              <input
-                type="number"
-                value={formData.originalPrice}
-                onChange={(e) => setFormData({ ...formData, originalPrice: Number(e.target.value) })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Usage Duration */}
-            <div>
-              <label className="block font-bold text-body mb-1">5. Usage Duration (Months)</label>
-              <input
-                type="number"
-                value={formData.usageMonths}
-                onChange={(e) => setFormData({ ...formData, usageMonths: Number(e.target.value) })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              />
-            </div>
-
-            {/* Condition */}
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-body mb-1.5">6. Current Physical Condition</label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {(['Like New', 'Excellent', 'Good', 'Fair', 'Needs Repair'] as ProductCondition[]).map((cond) => (
-                  <button
-                    key={cond}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, condition: cond })}
-                    className={`p-2.5 rounded-xl border text-center transition ${
-                      formData.condition === cond
-                        ? 'border-primary bg-primary-soft text-primary font-bold ring-2 ring-[#10B981]/20'
-                        : 'border-border hover:bg-surface-secondary text-body'
-                    }`}
-                  >
-                    {cond}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Campus Safe Handover Spot */}
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-body mb-1">
-                7. Official Safe Campus Handover Location ({currentInstitution.name})
-              </label>
-              <select
-                value={formData.pickupSpotId}
-                onChange={(e) => setFormData({ ...formData, pickupSpotId: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface focus:outline-none"
-              >
-                {currentInstitution.safeHandoverSpots.map((spot) => (
-                  <option key={spot.id} value={spot.id}>
-                    {spot.name} — {spot.landmark} ({spot.timing})
+                {MOCK_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Smart Swap Options */}
-            <div className="sm:col-span-2 p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2">
-              <label className="flex items-center space-x-2 font-bold text-indigo-900">
-                <input
-                  type="checkbox"
-                  checked={formData.isExchangeAvailable}
-                  onChange={(e) => setFormData({ ...formData, isExchangeAvailable: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <span>Enable Smart Swap (Allow other students to propose barters)</span>
-              </label>
-              {formData.isExchangeAvailable && (
-                <input
-                  type="text"
-                  placeholder="What items or textbooks are you looking for in return?"
-                  value={formData.exchangeWantedNotes}
-                  onChange={(e) => setFormData({ ...formData, exchangeWantedNotes: e.target.value })}
-                  className="w-full text-xs p-2.5 rounded-xl border border-indigo-200 bg-surface"
-                />
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Original Retail Price (₹) *</label>
+              <input
+                type="number"
+                min={1}
+                value={formData.originalPrice}
+                onChange={(e) => {
+                  setFormData({ ...formData, originalPrice: e.target.value });
+                  markStaleIfAnalyzed();
+                }}
+                placeholder="e.g. 950"
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading focus:outline-none focus:border-primary"
+              />
+              {fieldErrors.originalPrice && (
+                <p className="text-error text-[11px]">{fieldErrors.originalPrice}</p>
               )}
             </div>
 
-            {/* Description */}
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-body mb-1">Description for Buyers</label>
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Author / Brand</label>
+              <input
+                type="text"
+                value={formData.author || formData.brand}
+                onChange={(e) => setFormData({ ...formData, author: e.target.value, brand: e.target.value })}
+                placeholder="e.g. Casio / Cormen"
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Edition / Model</label>
+              <input
+                type="text"
+                value={formData.edition}
+                onChange={(e) => setFormData({ ...formData, edition: e.target.value })}
+                placeholder="e.g. 4th Edition / fx-991EX"
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">ISBN (Optional)</label>
+              <input
+                type="text"
+                value={formData.isbn}
+                onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
+                placeholder="e.g. 978-0262046305"
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading font-mono"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Available Quantity</label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={formData.stock}
+                onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading"
+              />
+            </div>
+
+            <div className="sm:col-span-2 space-y-1">
+              <label className="block font-semibold text-heading">Description *</label>
               <textarea
                 rows={3}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full text-xs p-2.5 rounded-xl border border-border"
+                placeholder="Describe condition, highlights, included accessories, and why it's helpful..."
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading focus:outline-none focus:border-primary"
+              />
+              {fieldErrors.description && (
+                <p className="text-error text-[11px]">{fieldErrors.description}</p>
+              )}
+            </div>
+
+            <div className="sm:col-span-2 p-3.5 rounded-xl bg-surface-secondary border border-border space-y-2">
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-heading">
+                <input
+                  type="checkbox"
+                  checked={formData.isExchangeAvailable}
+                  onChange={(e) =>
+                    setFormData({ ...formData, isExchangeAvailable: e.target.checked })
+                  }
+                  className="accent-primary w-4 h-4"
+                />
+                <Repeat className="w-4 h-4 text-primary" />
+                <span>Also open to Smart Swap (barter with peers)</span>
+              </label>
+              {formData.isExchangeAvailable && (
+                <input
+                  type="text"
+                  value={formData.exchangeWantedNotes}
+                  onChange={(e) =>
+                    setFormData({ ...formData, exchangeWantedNotes: e.target.value })
+                  }
+                  placeholder="What book or tool would you accept in exchange?"
+                  className="w-full p-2 rounded-lg border border-border bg-surface text-heading"
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-between pt-3 border-t border-border">
+            <Button variant="outline" onClick={() => setCurrentStep(1)}>
+              Back
+            </Button>
+            <Button onClick={handleProceedToStep3}>
+              <span>Next: Condition Review</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: CONDITION REVIEW */}
+      {currentStep === 3 && (
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5 text-xs">
+          <div>
+            <h2 className="text-lg font-semibold font-heading text-heading">
+              3. Condition Review
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Confirm your item&apos;s physical condition. AI analysis is assistive only.
+            </p>
+          </div>
+
+          {/* Seller-Confirmed Condition */}
+          <div className="space-y-2">
+            <label className="block font-semibold text-heading">Select Item Condition</label>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {(['Like New', 'Excellent', 'Good', 'Fair', 'Needs Repair'] as ProductCondition[]).map(
+                (cond) => (
+                  <button
+                    key={cond}
+                    type="button"
+                    onClick={() => {
+                      setFormData({ ...formData, condition: cond });
+                      markStaleIfAnalyzed();
+                    }}
+                    className={`p-2.5 rounded-xl border text-center font-medium transition ${
+                      formData.condition === cond
+                        ? 'border-primary bg-primary-soft text-primary font-semibold'
+                        : 'border-border bg-surface-secondary/40 text-body hover:border-primary/40'
+                    }`}
+                  >
+                    {cond}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="block font-semibold text-heading">Months Used</label>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                value={formData.usageMonths}
+                onChange={(e) => {
+                  setFormData({ ...formData, usageMonths: e.target.value });
+                  markStaleIfAnalyzed();
+                }}
+                className="w-full p-2.5 rounded-xl border border-border bg-background text-heading"
               />
             </div>
+
+            <div className="flex items-center gap-4 pt-5">
+              <label className="flex items-center gap-2 cursor-pointer text-heading">
+                <input
+                  type="checkbox"
+                  checked={formData.hasAccessories}
+                  onChange={(e) => {
+                    setFormData({ ...formData, hasAccessories: e.target.checked });
+                    markStaleIfAnalyzed();
+                  }}
+                  className="accent-primary w-4 h-4"
+                />
+                <span>Includes accessories</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-heading">
+                <input
+                  type="checkbox"
+                  checked={formData.hasDamages}
+                  onChange={(e) => {
+                    setFormData({ ...formData, hasDamages: e.target.checked });
+                    markStaleIfAnalyzed();
+                  }}
+                  className="accent-primary w-4 h-4"
+                />
+                <span>Visible wear/markings</span>
+              </label>
+            </div>
           </div>
 
-          <div className="flex justify-between items-center pt-4 border-t border-border">
-            <button
-              onClick={() => setCurrentStep(1)}
-              className="px-5 py-2.5 border border-border text-body rounded-xl text-xs font-semibold hover:bg-surface-secondary transition"
-            >
-              Back to Photos
-            </button>
-            <button
-              onClick={handleProceedToScan}
-              className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black transition flex items-center space-x-1.5 shadow-soft"
-            >
-              <span>Next: AI Vision Analysis</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 3: AI VISION SCAN */}
-      {currentStep === 3 && (
-        <div className="bg-surface p-6 sm:p-8 rounded-3xl border border-border shadow-sm space-y-6">
-          <div className="text-center space-y-2">
-            <h2 className="text-lg font-bold text-navy-900">Step 3: Computer Vision Surface Inspection</h2>
-            <p className="text-xs text-muted max-w-md mx-auto">
-              Our vision model scans your uploaded photographs for surface degradation, cover folds, and hardware defects.
-            </p>
-          </div>
-
+          {/* Assistive Condition Analysis Box */}
           {isScanning ? (
-            <div className="p-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full border-4 border-primary border-t-transparent animate-spin mx-auto" />
-              <p className="text-xs font-bold text-navy-900">Running Computer Vision Diagnostics...</p>
+            <div className="p-6 bg-surface-secondary rounded-xl border border-border text-center space-y-2">
+              <RefreshCw className="w-6 h-6 text-primary animate-spin mx-auto" />
+              <p className="font-semibold text-heading">Checking condition baseline...</p>
+            </div>
+          ) : scanError ? (
+            <div className="p-4 bg-red-500/10 border border-error/30 rounded-xl space-y-2">
+              <p className="text-error font-semibold">{scanError}</p>
+              <Button size="sm" variant="outline" onClick={runConditionReview}>
+                Retry Analysis
+              </Button>
             </div>
           ) : visionScan ? (
-            <div className="space-y-4">
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-bold text-emerald-900 block">Visual Condition Confirmed</span>
-                  <span className="text-emerald-700">Estimated surface wear: {visionScan.wearPercentage}%</span>
-                </div>
-                <span className="px-3 py-1 bg-emerald-600 text-white rounded-full font-bold text-[11px]">
-                  {visionScan.confidence}% Match
+            <div className="p-4 bg-surface-secondary rounded-xl border border-border space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-semibold text-heading">
+                  Condition Check ({visionScan.visualCondition})
                 </span>
-              </div>
-
-              <div className="bg-surface-secondary p-4 rounded-2xl border border-border text-xs space-y-2">
-                <span className="font-bold text-body block">Inspection Notes:</span>
-                <ul className="list-disc pl-5 space-y-1 text-body text-[11px]">
-                  {visionScan.notes.map((n, i) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="flex justify-between items-center pt-4 border-t border-border">
-                <button
-                  onClick={() => setCurrentStep(2)}
-                  className="px-5 py-2.5 border border-border text-body rounded-xl text-xs font-semibold hover:bg-surface-secondary transition"
+                <Badge
+                  variant={
+                    visionScan.provenance === 'ml_service'
+                      ? 'success'
+                      : visionScan.provenance === 'demo'
+                      ? 'warning'
+                      : 'neutral'
+                  }
                 >
-                  Back to Details
-                </button>
-                <button
-                  onClick={handleProceedToPrediction}
-                  className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black transition flex items-center space-x-1.5 shadow-soft"
-                >
-                  <span>Generate ML Price Valuation</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                  {visionScan.provenance === 'ml_service'
+                    ? `Live CV Service (${visionScan.confidence}% confidence)`
+                    : visionScan.provenance === 'demo'
+                    ? 'Demo Sample'
+                    : 'Assistive Estimate (CV Offline)'}
+                </Badge>
               </div>
+              <ul className="list-disc pl-5 space-y-1 text-body">
+                {visionScan.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
             </div>
           ) : null}
+
+          <div className="flex justify-between pt-3 border-t border-border">
+            <Button variant="outline" onClick={() => setCurrentStep(2)}>
+              Back
+            </Button>
+            <Button onClick={handleProceedToStep4}>
+              <span>Next: Price</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
       )}
 
-      {/* STEP 4 & 5: PRICE QUOTATION & DEAL SCORE */}
-      {(currentStep === 4 || currentStep === 5) && (
-        <div className="bg-surface p-6 sm:p-8 rounded-3xl border border-border shadow-sm space-y-6">
-          {isPredicting ? (
-            <div className="p-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full border-4 border-brand-green border-t-transparent animate-spin mx-auto" />
-              <p className="text-xs font-bold text-navy-900">Calculating Fair Campus Valuation...</p>
-            </div>
-          ) : prediction ? (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold text-navy-900">Step 5: Fair Valuation & Deal Score</h2>
-                <p className="text-xs text-muted mt-1">
-                  XGBoost + Random Forest ensemble valuation based on {formData.category} campus retention.
-                </p>
-              </div>
-
-              {/* Price Banner */}
-              <div className="p-6 bg-surface-secondary border border-border rounded-3xl text-center space-y-2">
-                <span className="text-[11px] font-bold text-muted uppercase tracking-wider block">
-                  AI Recommended Fair Listing Price
-                </span>
-                <span className="text-4xl font-black text-navy-900">
-                  ₹{prediction.suggestedPrice}
-                </span>
-                <div className="flex items-center justify-center space-x-4 text-xs text-muted pt-1">
-                  <span>Fair Range: <strong>₹{prediction.minPrice} - ₹{prediction.maxPrice}</strong></span>
-                  <span>•</span>
-                  <span>Confidence: <strong>{prediction.confidencePercentage}%</strong></span>
-                </div>
-              </div>
-
-              {/* Deal Score Preview */}
-              <div className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs">
-                <div className="space-y-0.5">
-                  <div className="flex items-center space-x-1.5 font-extrabold text-emerald-900">
-                    <Zap className="w-4 h-4 text-brand-green fill-current" />
-                    <span>Predicted Deal Grade: {previewDealScore.grade}</span>
-                  </div>
-                  <p className="text-[11px] text-emerald-700">{previewDealScore.assessmentNote}</p>
-                </div>
-                <span className="px-3 py-1 bg-emerald-600 text-white rounded-full font-bold text-xs">
-                  {previewDealScore.scoreOutOf100}/100
-                </span>
-              </div>
-
-              {/* Manual Override Option */}
-              <div className="p-4 bg-surface border border-border rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-heading">
-                    Your Chosen Selling Price (You have full manual control):
-                  </label>
-                  <span className="text-xs font-bold text-brand-blue">₹{finalPrice}</span>
-                </div>
-                <input
-                  type="range"
-                  min={Math.round(prediction.minPrice * 0.7)}
-                  max={Math.round(prediction.maxPrice * 1.3)}
-                  step={10}
-                  value={finalPrice}
-                  onChange={(e) => setFinalPrice(Number(e.target.value))}
-                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-blue"
-                />
-                <div className="flex justify-between text-[10px] text-muted">
-                  <span>Below Average (Faster Sale)</span>
-                  <span>Balanced Fair Value</span>
-                  <span>Premium Value</span>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-4 border-t border-border">
-                <button
-                  onClick={() => setCurrentStep(2)}
-                  className="px-5 py-2.5 border border-border text-body rounded-xl text-xs font-semibold hover:bg-surface-secondary transition"
-                >
-                  Edit Information
-                </button>
-                <button
-                  onClick={() => setCurrentStep(6)}
-                  className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-black transition flex items-center space-x-1.5 shadow-soft"
-                >
-                  <span>Review & Publish</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      {/* STEP 6: REVIEW & PUBLISH */}
-      {currentStep === 6 && (
-        <div className="bg-surface p-6 sm:p-8 rounded-3xl border border-border shadow-sm space-y-6">
+      {/* STEP 4: PRICE */}
+      {currentStep === 4 && (
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5 text-xs">
           <div>
-            <h2 className="text-lg font-bold text-navy-900">Step 6: Review & Finalize Campus Listing</h2>
-            <p className="text-xs text-muted mt-1">
-              Verify listing parameters before circulating across student community members.
+            <h2 className="text-lg font-semibold font-heading text-heading">4. Price</h2>
+            <p className="text-xs text-muted mt-0.5">
+              Review the suggested valuation range and set your final selling price.
             </p>
           </div>
 
-          <div className="p-4 bg-surface-secondary rounded-2xl border border-border space-y-3 text-xs">
-            <div className="flex justify-between pb-2 border-b border-border">
-              <span className="text-muted">Title:</span>
-              <span className="font-bold text-navy-900 text-right">{formData.title}</span>
+          {isPredicting ? (
+            <div className="p-6 bg-surface-secondary rounded-xl border border-border text-center space-y-2">
+              <RefreshCw className="w-6 h-6 text-primary animate-spin mx-auto" />
+              <p className="font-semibold text-heading">Calculating fair resale valuation...</p>
             </div>
-            <div className="flex justify-between pb-2 border-b border-border">
-              <span className="text-muted">Category & Condition:</span>
-              <span className="font-semibold">{formData.category} • {formData.condition}</span>
+          ) : predictionError ? (
+            <div className="p-4 bg-red-500/10 border border-error/30 rounded-xl space-y-2">
+              <p className="text-error font-semibold">{predictionError}</p>
+              <Button size="sm" variant="outline" onClick={runPricePrediction}>
+                Retry Valuation
+              </Button>
             </div>
-            {formData.edition && (
-              <div className="flex justify-between pb-2 border-b border-border">
-                <span className="text-muted">Edition / ISBN:</span>
-                <span className="font-semibold">{formData.edition} {formData.isbn ? `• ${formData.isbn}` : ''}</span>
+          ) : prediction ? (
+            <div className="p-4 bg-primary-soft/50 border border-primary/25 rounded-xl space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 font-semibold text-heading">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  <span>Suggested Price: ₹{prediction.suggestedPrice}</span>
+                </div>
+                <Badge variant={prediction.provenance === 'ml_service' ? 'success' : 'neutral'}>
+                  {prediction.provenance === 'ml_service'
+                    ? 'Live ML Valuation'
+                    : prediction.provenance === 'demo'
+                    ? 'Demo Estimate'
+                    : 'Local Depreciation Estimate'}
+                </Badge>
               </div>
+              <p className="text-body">
+                Recommended Range: <strong>₹{prediction.minPrice}</strong> –{' '}
+                <strong>₹{prediction.maxPrice}</strong> ({prediction.confidencePercentage}% certainty)
+              </p>
+              <p className="text-muted leading-relaxed">{prediction.pricingExplanation}</p>
+              {prediction.confidenceExplanation && (
+                <p className="text-[11px] text-muted italic">{prediction.confidenceExplanation}</p>
+              )}
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <label className="block font-semibold text-heading">Your Selling Price (₹) *</label>
+            <input
+              type="number"
+              min={10}
+              value={finalPrice}
+              onChange={(e) => setFinalPrice(e.target.value)}
+              placeholder="Enter selling price in ₹"
+              className="w-full p-3 rounded-xl border border-border bg-background text-heading text-base font-bold focus:outline-none focus:border-primary"
+            />
+            {numericFinalPrice > 0 && numericOriginalPrice > 0 && (
+              <p className="text-xs text-primary font-medium">
+                {previewDealScore.assessmentNote}
+              </p>
             )}
-            <div className="flex justify-between pb-2 border-b border-border">
-              <span className="text-muted">Listed Price:</span>
-              <span className="font-black text-navy-900 text-sm">₹{finalPrice}</span>
-            </div>
-            <div className="flex justify-between pb-2 border-b border-border">
-              <span className="text-muted">Campus Handover Location:</span>
-              <span className="font-semibold text-emerald-800">
-                {currentInstitution.safeHandoverSpots.find(s => s.id === formData.pickupSpotId)?.name || 'Central Library Foyer'}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Smart Swap Availability:</span>
-              <span className="font-semibold">{formData.isExchangeAvailable ? 'Yes (Open to barter)' : 'Cash sale only'}</span>
-            </div>
           </div>
 
-          <div className="flex justify-between items-center pt-4 border-t border-border">
-            <button
-              onClick={() => setCurrentStep(5)}
-              className="px-5 py-2.5 border border-border text-body rounded-xl text-xs font-semibold hover:bg-surface-secondary transition"
-            >
+          <div className="flex justify-between pt-3 border-t border-border">
+            <Button variant="outline" onClick={() => setCurrentStep(3)}>
               Back
-            </button>
-            <button
-              onClick={handlePublish}
-              className="px-8 py-3 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs sm:text-sm font-black transition shadow-soft flex items-center space-x-2"
+            </Button>
+            <Button
+              onClick={() => {
+                if (!numericFinalPrice || numericFinalPrice <= 0) {
+                  setStepError('Please enter a valid selling price greater than ₹0.');
+                  return;
+                }
+                setStepError('');
+                setCurrentStep(5);
+              }}
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Publish Listing to Campus</span>
-            </button>
+              <span>Next: Review &amp; Publish</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       )}
 
-      {/* Modals */}
+      {/* STEP 5: REVIEW & PUBLISH */}
+      {currentStep === 5 && (
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-soft space-y-5 text-xs">
+          <div>
+            <h2 className="text-lg font-semibold font-heading text-heading">
+              5. Review &amp; Publish
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Confirm all details before publishing to {currentInstitution.name}.
+            </p>
+          </div>
+
+          <div className="p-4 bg-surface-secondary rounded-xl border border-border space-y-2.5">
+            <div className="flex justify-between pb-2 border-b border-border">
+              <span className="text-muted">Title</span>
+              <span className="font-semibold text-heading">{formData.title}</span>
+            </div>
+            <div className="flex justify-between pb-2 border-b border-border">
+              <span className="text-muted">Category &amp; Condition</span>
+              <span className="font-semibold text-heading">
+                {formData.category} • {formData.condition}
+              </span>
+            </div>
+            <div className="flex justify-between pb-2 border-b border-border">
+              <span className="text-muted">Stock</span>
+              <span className="font-semibold text-heading">{formData.stock || 1} unit(s)</span>
+            </div>
+            <div className="flex justify-between pb-2 border-b border-border">
+              <span className="text-muted">Selling Price</span>
+              <span className="font-bold text-primary text-sm">₹{numericFinalPrice}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">Smart Swap</span>
+              <span className="font-semibold text-heading">
+                {formData.isExchangeAvailable ? 'Open for Swap' : 'Sale Only'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex justify-between pt-3 border-t border-border">
+            <Button variant="outline" onClick={() => setCurrentStep(4)}>
+              Back
+            </Button>
+            <Button onClick={handlePublish} disabled={isDemoMode}>
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{isDemoMode ? 'Exit Demo to Publish' : 'Publish Listing'}</span>
+            </Button>
+          </div>
+        </div>
+      )}
+
       <VerificationModal
         isOpen={showVerificationModal}
         onClose={() => setShowVerificationModal(false)}

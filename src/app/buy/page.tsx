@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import {
   SlidersHorizontal,
   Filter,
@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   RotateCcw,
   Repeat,
+  X,
+  MapPin,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { MOCK_CATEGORIES } from '@/lib/mock-data';
@@ -18,29 +20,118 @@ import { calculateDealScore } from '@/lib/deal-score';
 import { SearchBar } from '@/components/ui/search-bar';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ProductCardSkeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 
 function BuyMarketplaceContent() {
   const searchParams = useSearchParams();
-  const initialCategory = searchParams.get('category') || '';
-  const initialQuery = searchParams.get('q') || '';
+  const router = useRouter();
+  const pathname = usePathname();
 
   const { isInitialized, products, selectedCampus, allInstitutions } = useAppStore();
 
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedCondition, setSelectedCondition] = useState<string>('all');
-  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
-  const [selectedSemester, setSelectedSemester] = useState<string>('all');
-  const [selectedInstitution, setSelectedInstitution] = useState<string>(
-    selectedCampus ? selectedCampus.id : 'all'
+  const defaultCampusId = selectedCampus ? selectedCampus.id : 'all';
+
+  // Initialize from URL parameters
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
+  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || '');
+  const [selectedCondition, setSelectedCondition] = useState(searchParams.get('cond') || 'all');
+  const [selectedDepartment, setSelectedDepartment] = useState(searchParams.get('dept') || 'all');
+  const [selectedSemester, setSelectedSemester] = useState(searchParams.get('sem') || 'all');
+  const [selectedInstitution, setSelectedInstitution] = useState(
+    searchParams.get('campus') || defaultCampusId
   );
-  const [dealFilter, setDealFilter] = useState<'all' | 'steal_deals' | 'great_value'>('all');
-  const [exchangeOnly, setExchangeOnly] = useState(false);
-  const [maxPrice, setMaxPrice] = useState<number>(5000);
-  const [sortBy, setSortBy] = useState<'recent' | 'price_asc' | 'price_desc' | 'popular' | 'deal_score'>('deal_score');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [dealFilter, setDealFilter] = useState<'all' | 'steal_deals' | 'great_value'>(
+    (searchParams.get('deal') as any) || 'all'
+  );
+  const [exchangeOnly, setExchangeOnly] = useState(searchParams.get('swap') === '1');
+  const [verifiedOnly, setVerifiedOnly] = useState(searchParams.get('verified') === '1');
+  const [maxPrice, setMaxPrice] = useState<number>(
+    Number(searchParams.get('maxPrice')) || 5000
+  );
+  const [sortBy, setSortBy] = useState<
+    'recent' | 'price_asc' | 'price_desc' | 'popular' | 'deal_score'
+  >((searchParams.get('sort') as any) || 'deal_score');
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
+
+  // Sync state when browser Back / Forward changes URL searchParams
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    setSearchQuery(searchParams.get('q') || '');
+    setSelectedCategory(searchParams.get('category') || '');
+    setSelectedCondition(searchParams.get('cond') || 'all');
+    setSelectedDepartment(searchParams.get('dept') || 'all');
+    setSelectedSemester(searchParams.get('sem') || 'all');
+    const urlCampus = searchParams.get('campus');
+    if (urlCampus) {
+      setSelectedInstitution(urlCampus);
+    }
+    setDealFilter((searchParams.get('deal') as any) || 'all');
+    setExchangeOnly(searchParams.get('swap') === '1');
+    setVerifiedOnly(searchParams.get('verified') === '1');
+    setMaxPrice(Number(searchParams.get('maxPrice')) || 5000);
+    setSortBy((searchParams.get('sort') as any) || 'deal_score');
+  }, [searchParams]);
+
+  // Helper to write current filter state to URL cleanly (removing empty/default params)
+  const syncUrlParams = (overrides?: Partial<{
+    q: string;
+    category: string;
+    cond: string;
+    dept: string;
+    sem: string;
+    campus: string;
+    deal: string;
+    swap: boolean;
+    verified: boolean;
+    maxPrice: number;
+    sort: string;
+  }>) => {
+    const state = {
+      q: searchQuery,
+      category: selectedCategory,
+      cond: selectedCondition,
+      dept: selectedDepartment,
+      sem: selectedSemester,
+      campus: selectedInstitution,
+      deal: dealFilter,
+      swap: exchangeOnly,
+      verified: verifiedOnly,
+      maxPrice,
+      sort: sortBy,
+      ...overrides,
+    };
+
+    const params = new URLSearchParams();
+    if (state.q.trim()) params.set('q', state.q.trim());
+    if (state.category) params.set('category', state.category);
+    if (state.cond && state.cond !== 'all') params.set('cond', state.cond);
+    if (state.dept && state.dept !== 'all') params.set('dept', state.dept);
+    if (state.sem && state.sem !== 'all') params.set('sem', state.sem);
+    if (state.campus && state.campus !== defaultCampusId) params.set('campus', state.campus);
+    if (state.deal && state.deal !== 'all') params.set('deal', state.deal);
+    if (state.swap) params.set('swap', '1');
+    if (state.verified) params.set('verified', '1');
+    if (state.maxPrice < 5000) params.set('maxPrice', String(state.maxPrice));
+    if (state.sort && state.sort !== 'deal_score') params.set('sort', state.sort);
+
+    const qs = params.toString();
+    const targetUrl = qs ? `${pathname}?${qs}` : pathname;
+    router.replace(targetUrl, { scroll: false });
+  };
+
+  // Debounced URL sync for searchQuery
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      syncUrlParams({ q: searchQuery });
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
 
   const filteredProducts = useMemo(() => {
     return products
@@ -73,9 +164,13 @@ function BuyMarketplaceContent() {
         }
         if (selectedInstitution !== 'all' && p.institutionId !== selectedInstitution) return false;
 
-        const dealScore =
-          p.dealScore ||
-          calculateDealScore(p.sellingPrice, p.originalPrice, p.categoryName, p.condition, products);
+        const dealScore = calculateDealScore(
+          p.sellingPrice,
+          p.originalPrice,
+          p.categoryName,
+          p.condition,
+          products
+        );
         if (dealFilter === 'steal_deals' && dealScore.grade !== 'Steal Deal') return false;
         if (
           dealFilter === 'great_value' &&
@@ -96,14 +191,20 @@ function BuyMarketplaceContent() {
         if (sortBy === 'price_desc') return b.sellingPrice - a.sellingPrice;
         if (sortBy === 'popular') return b.viewCount - a.viewCount;
         if (sortBy === 'deal_score') {
-          const scoreA =
-            a.dealScore?.scoreOutOf100 ||
-            calculateDealScore(a.sellingPrice, a.originalPrice, a.categoryName, a.condition, products)
-              .scoreOutOf100;
-          const scoreB =
-            b.dealScore?.scoreOutOf100 ||
-            calculateDealScore(b.sellingPrice, b.originalPrice, b.categoryName, b.condition, products)
-              .scoreOutOf100;
+          const scoreA = calculateDealScore(
+            a.sellingPrice,
+            a.originalPrice,
+            a.categoryName,
+            a.condition,
+            products
+          ).scoreOutOf100;
+          const scoreB = calculateDealScore(
+            b.sellingPrice,
+            b.originalPrice,
+            b.categoryName,
+            b.condition,
+            products
+          ).scoreOutOf100;
           return scoreB - scoreA;
         }
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -123,19 +224,120 @@ function BuyMarketplaceContent() {
     sortBy,
   ]);
 
-  const handleResetFilters = () => {
+  // Clear filters WITHOUT silently broadening campus scope
+  const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedCategory('');
     setSelectedCondition('all');
     setSelectedDepartment('all');
     setSelectedSemester('all');
-    setSelectedInstitution('all');
     setDealFilter('all');
     setExchangeOnly(false);
     setMaxPrice(5000);
     setVerifiedOnly(false);
     setSortBy('deal_score');
+    syncUrlParams({
+      q: '',
+      category: '',
+      cond: 'all',
+      dept: 'all',
+      sem: 'all',
+      deal: 'all',
+      swap: false,
+      verified: false,
+      maxPrice: 5000,
+      sort: 'deal_score',
+    });
   };
+
+  const activeCampusObj =
+    selectedInstitution === 'all'
+      ? null
+      : allInstitutions.find((i) => i.id === selectedInstitution) || selectedCampus;
+
+  // Active filter chips
+  const activeChips: { label: string; onRemove: () => void }[] = [];
+  if (searchQuery.trim()) {
+    activeChips.push({
+      label: `Search: "${searchQuery.trim()}"`,
+      onRemove: () => {
+        setSearchQuery('');
+        syncUrlParams({ q: '' });
+      },
+    });
+  }
+  if (selectedCategory) {
+    activeChips.push({
+      label: selectedCategory,
+      onRemove: () => {
+        setSelectedCategory('');
+        syncUrlParams({ category: '' });
+      },
+    });
+  }
+  if (selectedDepartment !== 'all') {
+    activeChips.push({
+      label: `Dept: ${selectedDepartment}`,
+      onRemove: () => {
+        setSelectedDepartment('all');
+        syncUrlParams({ dept: 'all' });
+      },
+    });
+  }
+  if (selectedSemester !== 'all') {
+    activeChips.push({
+      label: `Sem ${selectedSemester}+`,
+      onRemove: () => {
+        setSelectedSemester('all');
+        syncUrlParams({ sem: 'all' });
+      },
+    });
+  }
+  if (selectedCondition !== 'all') {
+    activeChips.push({
+      label: `Condition: ${selectedCondition}`,
+      onRemove: () => {
+        setSelectedCondition('all');
+        syncUrlParams({ cond: 'all' });
+      },
+    });
+  }
+  if (dealFilter !== 'all') {
+    activeChips.push({
+      label: dealFilter === 'steal_deals' ? 'Steal Deals' : 'Great Value',
+      onRemove: () => {
+        setDealFilter('all');
+        syncUrlParams({ deal: 'all' });
+      },
+    });
+  }
+  if (exchangeOnly) {
+    activeChips.push({
+      label: 'Swap Open',
+      onRemove: () => {
+        setExchangeOnly(false);
+        syncUrlParams({ swap: false });
+      },
+    });
+  }
+  if (verifiedOnly) {
+    activeChips.push({
+      label: 'Verified Sellers',
+      onRemove: () => {
+        setVerifiedOnly(false);
+        syncUrlParams({ verified: false });
+      },
+    });
+  }
+  if (maxPrice < 5000) {
+    activeChips.push({
+      label: `Under ₹${maxPrice.toLocaleString('en-IN')}`,
+      onRemove: () => {
+        setMaxPrice(5000);
+        syncUrlParams({ maxPrice: 5000 });
+      },
+    });
+  }
 
   const paginatedProducts = filteredProducts.slice(0, visibleCount);
 
@@ -155,7 +357,10 @@ function BuyMarketplaceContent() {
         <SearchBar
           value={searchQuery}
           onChange={setSearchQuery}
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            syncUrlParams({ q: searchQuery });
+          }}
           placeholder="Search title, ISBN, author, calculator..."
           className="md:w-96"
         />
@@ -176,26 +381,29 @@ function BuyMarketplaceContent() {
             </span>
             <button
               type="button"
-              onClick={handleResetFilters}
+              onClick={handleClearFilters}
               className="text-xs text-muted hover:text-primary flex items-center gap-1 font-medium transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <span>Clear filters</span>
             </button>
           </div>
 
-          {/* Campus Institution */}
+          {/* Campus Scope Selector (My Campus vs All Campuses) */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-heading">Campus Institution</label>
+            <label className="block text-xs font-semibold text-heading">Campus Scope</label>
             <select
               value={selectedInstitution}
-              onChange={(e) => setSelectedInstitution(e.target.value)}
+              onChange={(e) => {
+                setSelectedInstitution(e.target.value);
+                syncUrlParams({ campus: e.target.value });
+              }}
               className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
             >
-              <option value="all">All Campuses Nationwide</option>
+              <option value="all">All Campuses (Nationwide)</option>
               {allInstitutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>
-                  {inst.name}
+                  {selectedCampus?.id === inst.id ? `My Campus: ${inst.name}` : inst.name}
                 </option>
               ))}
             </select>
@@ -206,7 +414,10 @@ function BuyMarketplaceContent() {
             <label className="block text-xs font-semibold text-heading">Category</label>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                syncUrlParams({ category: e.target.value });
+              }}
               className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
             >
               <option value="">All Categories</option>
@@ -223,7 +434,10 @@ function BuyMarketplaceContent() {
             <label className="block text-xs font-semibold text-heading">Department / Subject</label>
             <select
               value={selectedDepartment}
-              onChange={(e) => setSelectedDepartment(e.target.value)}
+              onChange={(e) => {
+                setSelectedDepartment(e.target.value);
+                syncUrlParams({ dept: e.target.value });
+              }}
               className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
             >
               <option value="all">All Departments</option>
@@ -241,7 +455,10 @@ function BuyMarketplaceContent() {
             <label className="block text-xs font-semibold text-heading">Semester</label>
             <select
               value={selectedSemester}
-              onChange={(e) => setSelectedSemester(e.target.value)}
+              onChange={(e) => {
+                setSelectedSemester(e.target.value);
+                syncUrlParams({ sem: e.target.value });
+              }}
               className="w-full text-xs p-2.5 rounded-xl border border-border bg-surface-secondary text-heading focus:outline-none focus:border-primary"
             >
               <option value="all">All Semesters</option>
@@ -252,7 +469,7 @@ function BuyMarketplaceContent() {
             </select>
           </div>
 
-          {/* Value Rating */}
+          {/* Deal Value */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-heading">Deal Value</label>
             <div className="space-y-1.5 text-xs text-body">
@@ -266,7 +483,10 @@ function BuyMarketplaceContent() {
                     type="radio"
                     name="dealFilter"
                     checked={dealFilter === item.id}
-                    onChange={() => setDealFilter(item.id as any)}
+                    onChange={() => {
+                      setDealFilter(item.id as any);
+                      syncUrlParams({ deal: item.id });
+                    }}
                     className="accent-primary"
                   />
                   <span>{item.label}</span>
@@ -285,7 +505,10 @@ function BuyMarketplaceContent() {
                     type="radio"
                     name="condition"
                     checked={selectedCondition === cond}
-                    onChange={() => setSelectedCondition(cond)}
+                    onChange={() => {
+                      setSelectedCondition(cond);
+                      syncUrlParams({ cond });
+                    }}
                     className="accent-primary"
                   />
                   <span>{cond === 'all' ? 'All Conditions' : cond}</span>
@@ -300,7 +523,10 @@ function BuyMarketplaceContent() {
               <input
                 type="checkbox"
                 checked={exchangeOnly}
-                onChange={(e) => setExchangeOnly(e.target.checked)}
+                onChange={(e) => {
+                  setExchangeOnly(e.target.checked);
+                  syncUrlParams({ swap: e.target.checked });
+                }}
                 className="rounded accent-primary w-4 h-4"
               />
               <Repeat className="w-3.5 h-3.5 text-primary" />
@@ -311,7 +537,10 @@ function BuyMarketplaceContent() {
               <input
                 type="checkbox"
                 checked={verifiedOnly}
-                onChange={(e) => setVerifiedOnly(e.target.checked)}
+                onChange={(e) => {
+                  setVerifiedOnly(e.target.checked);
+                  syncUrlParams({ verified: e.target.checked });
+                }}
                 className="rounded accent-primary w-4 h-4"
               />
               <ShieldCheck className="w-3.5 h-3.5 text-primary" />
@@ -331,7 +560,11 @@ function BuyMarketplaceContent() {
               max="5000"
               step="50"
               value={maxPrice}
-              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setMaxPrice(val);
+                syncUrlParams({ maxPrice: val });
+              }}
               className="w-full accent-primary cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-muted mt-1">
@@ -343,11 +576,17 @@ function BuyMarketplaceContent() {
 
         {/* Product Results Column */}
         <div className="lg:col-span-3 space-y-4">
-          {/* Controls Bar */}
+          {/* Controls Bar with Active Campus Scope */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border shadow-soft">
-            <div className="text-xs text-muted">
-              Showing <span className="text-heading font-semibold">{filteredProducts.length}</span>{' '}
-              {filteredProducts.length === 1 ? 'listing' : 'listings'}
+            <div className="flex items-center gap-2.5 flex-wrap text-xs text-muted">
+              <span>
+                Showing <span className="text-heading font-semibold">{filteredProducts.length}</span>{' '}
+                {filteredProducts.length === 1 ? 'listing' : 'listings'}
+              </span>
+              <Badge variant={activeCampusObj ? 'primary' : 'neutral'}>
+                <MapPin className="w-3 h-3" />
+                {activeCampusObj ? activeCampusObj.name : 'All Campuses (Nationwide)'}
+              </Badge>
             </div>
 
             <div className="flex items-center gap-3">
@@ -365,7 +604,10 @@ function BuyMarketplaceContent() {
                 <span className="hidden sm:inline font-medium">Sort:</span>
                 <select
                   value={sortBy}
-                  onChange={(e: any) => setSortBy(e.target.value)}
+                  onChange={(e: any) => {
+                    setSortBy(e.target.value);
+                    syncUrlParams({ sort: e.target.value });
+                  }}
                   className="bg-surface-secondary border border-border text-xs font-semibold rounded-xl px-3 py-1.5 focus:outline-none focus:border-primary text-heading"
                 >
                   <option value="deal_score">Best Relevance &amp; Deal</option>
@@ -378,6 +620,30 @@ function BuyMarketplaceContent() {
             </div>
           </div>
 
+          {/* Active Filter Chips */}
+          {activeChips.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-soft text-primary border border-primary/25 text-xs font-medium hover:bg-primary hover:text-primary-foreground transition-colors"
+                >
+                  <span>{chip.label}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="text-xs text-muted hover:text-primary font-medium underline ml-1"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {/* Grid / Loading / Empty State */}
           {!isInitialized ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -386,13 +652,33 @@ function BuyMarketplaceContent() {
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <EmptyState
-              icon={<BookOpen className="w-7 h-7" />}
-              title="No Listings Match Your Filters"
-              description="Try widening your price range, clearing search keywords, or browsing all campuses."
-              actionLabel="Reset All Filters"
-              onAction={handleResetFilters}
-            />
+            <div className="space-y-3">
+              <EmptyState
+                icon={<BookOpen className="w-7 h-7" />}
+                title="No Listings Match Your Filters"
+                description={
+                  activeCampusObj
+                    ? `No matching listings found at ${activeCampusObj.name}. Try clearing filters or browsing all campuses.`
+                    : 'Try widening your price range or clearing search keywords.'
+                }
+                actionLabel="Clear Filters"
+                onAction={handleClearFilters}
+              />
+              {activeCampusObj && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedInstitution('all');
+                      syncUrlParams({ campus: 'all' });
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Switch to All Campuses (Nationwide) →
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

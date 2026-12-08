@@ -108,27 +108,41 @@ export default function CartPage() {
 
                 {/* Quantity & Price */}
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-                  <div className="flex items-center border border-border rounded-xl bg-surface-secondary">
-                    <button
-                      type="button"
-                      onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
-                      aria-label="Decrease quantity"
-                      className="p-2 text-muted hover:text-heading"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="px-2.5 text-xs font-semibold text-heading">
-                      {item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
-                      aria-label="Increase quantity"
-                      className="p-2 text-muted hover:text-heading"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {(() => {
+                    const maxStock =
+                      item.product.status === 'available' ? Math.max(1, item.product.stock ?? 1) : 0;
+                    const atLimit = item.quantity >= maxStock;
+                    return (
+                      <div className="flex flex-col items-end gap-1">
+                        <div className="flex items-center border border-border rounded-xl bg-surface-secondary">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
+                            aria-label="Decrease quantity"
+                            className="p-2 text-muted hover:text-heading"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="px-2.5 text-xs font-semibold text-heading">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={atLimit}
+                            onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
+                            aria-label="Increase quantity"
+                            title={atLimit ? `Maximum stock (${maxStock}) reached` : 'Increase quantity'}
+                            className="p-2 text-muted hover:text-heading disabled:opacity-35 disabled:cursor-not-allowed"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <span className="text-[10px] text-muted">
+                          {maxStock <= 1 ? 'Single-item listing' : `Max stock: ${maxStock}`}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   <div className="text-right min-w-[72px]">
                     <p className="text-base font-bold font-heading text-heading">

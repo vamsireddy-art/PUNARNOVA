@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Heart, MapPin, CheckCircle2, Repeat, ArrowRight } from 'lucide-react';
 import { Product } from '@/types';
 import { useAppStore } from '@/lib/store';
-import { calculateDealScore } from '@/lib/deal-score';
+import { calculateDealScore, calculateRetailDiscountPercent } from '@/lib/deal-score';
 import { Badge } from '@/components/ui/badge';
 
 interface ProductCardProps {
@@ -16,22 +16,18 @@ export function ProductCard({ product }: ProductCardProps) {
   const { wishlist, toggleWishlist, products } = useAppStore();
   const isWishlisted = wishlist.includes(product.id);
 
-  const discountPercent =
-    product.originalPrice > product.sellingPrice
-      ? Math.round(
-          ((product.originalPrice - product.sellingPrice) / product.originalPrice) * 100
-        )
-      : 0;
+  const discountPercent = calculateRetailDiscountPercent(
+    product.sellingPrice,
+    product.originalPrice
+  );
 
-  const dealScore =
-    product.dealScore ||
-    calculateDealScore(
-      product.sellingPrice,
-      product.originalPrice,
-      product.categoryName,
-      product.condition,
-      products
-    );
+  const dealScore = calculateDealScore(
+    product.sellingPrice,
+    product.originalPrice,
+    product.categoryName,
+    product.condition,
+    products
+  );
 
   return (
     <article className="group bg-surface rounded-2xl border border-border hover:border-accent-sage shadow-soft hover:shadow-card transition-all duration-200 flex flex-col overflow-hidden relative">

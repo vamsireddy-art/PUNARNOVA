@@ -131,7 +131,15 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chat with ${product.sellerName}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+    >
       <div className="bg-surface rounded-2xl max-w-lg w-full h-[620px] flex flex-col shadow-2xl border border-border overflow-hidden relative">
         {/* Chat Header */}
         <div className="p-4 bg-surface-secondary border-b border-border flex items-center justify-between">
@@ -158,30 +166,36 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
 
           <div className="flex items-center space-x-1">
             <button
+              type="button"
               onClick={() => {
                 if (confirm('Are you sure you want to report this user for moderation review?')) {
                   setReported(true);
                   alert('Thank you. A moderation report has been flagged to the campus admin.');
                 }
               }}
-              className="p-1.5 text-muted hover:text-amber-600 rounded-lg transition"
+              aria-label="Report user"
+              className="p-1.5 text-muted hover:text-amber-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition"
               title="Report User"
             >
               <AlertTriangle className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => {
                 setIsBlocked(!isBlocked);
                 alert(isBlocked ? 'User unblocked' : 'User blocked from sending further messages');
               }}
-              className={`p-1.5 rounded-lg transition ${isBlocked ? 'text-rose-600' : 'text-muted hover:text-rose-600'}`}
+              aria-label={isBlocked ? 'Unblock user' : 'Block user'}
+              className={`p-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition ${isBlocked ? 'text-rose-600' : 'text-muted hover:text-rose-600'}`}
               title="Block User"
             >
               <Ban className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 text-muted hover:text-body rounded-lg transition"
+              aria-label="Close chat dialog"
+              className="p-1.5 text-muted hover:text-body rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -255,11 +269,10 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
                 className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${
-                    isMe
+                  className={`max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${isMe
                       ? 'bg-primary text-primary-foreground rounded-br-xs'
                       : 'bg-surface-secondary text-navy-900 rounded-bl-xs'
-                  }`}
+                    }`}
                 >
                   {m.messageType === 'price_offer' && (
                     <div className="flex items-center space-x-1.5 mb-1 font-bold text-primary">

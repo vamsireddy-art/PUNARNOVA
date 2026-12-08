@@ -43,7 +43,15 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Report Listing or Safety Concern"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+    >
       <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-2xl border border-border relative space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-border">
@@ -53,7 +61,12 @@ export function ReportModal({ isOpen, product, onClose }: ReportModalProps) {
               Report Listing or Safety Concern
             </h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full text-muted hover:text-body hover:bg-surface-secondary transition">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close report dialog"
+            className="p-1.5 rounded-full text-muted hover:text-body hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-primary transition"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>

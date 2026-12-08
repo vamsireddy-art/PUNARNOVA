@@ -79,11 +79,21 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Student Seller Verification"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+    >
       <div className="bg-surface rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-border relative max-h-[90vh] overflow-y-auto">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 text-muted hover:text-body p-1"
+          aria-label="Close verification dialog"
+          className="absolute top-5 right-5 text-muted hover:text-body p-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <X className="w-5 h-5" />
         </button>

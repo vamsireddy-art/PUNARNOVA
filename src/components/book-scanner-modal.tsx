@@ -94,17 +94,30 @@ export function BookScannerModal({ isOpen, onClose, onApply }: BookScannerModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Smart Book & Barcode Scanner"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+    >
       <div className="bg-surface rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-border relative max-h-[90vh] overflow-y-auto space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="flex items-center space-x-2 text-heading">
             <Scan className="w-5 h-5 text-primary" />
             <h3 className="font-black text-heading text-base sm:text-lg">
-              Smart Book & Barcode Scanner
+              Smart Book &amp; Barcode Scanner
             </h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full text-muted hover:text-body hover:bg-surface-secondary transition">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close book scanner dialog"
+            className="p-1.5 rounded-full text-muted hover:text-body hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-primary transition"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>

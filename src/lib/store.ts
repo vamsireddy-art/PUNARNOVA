@@ -233,15 +233,21 @@ export function useAppStore() {
     });
   };
 
-  // Add to Cart
+  // Add to Cart (enforces available stock limit, default 1 for second-hand items)
   const addToCart = (product: Product, quantity = 1) => {
+    const maxStock = product.status === 'available' ? Math.max(1, product.stock ?? 1) : 0;
+    if (maxStock <= 0) return;
+
     let updated: CartItem[];
     const existingIndex = cart.findIndex((item) => item.product.id === product.id);
     if (existingIndex > -1) {
       updated = [...cart];
-      updated[existingIndex].quantity += quantity;
+      updated[existingIndex] = {
+        ...updated[existingIndex],
+        quantity: Math.min(updated[existingIndex].quantity + quantity, maxStock),
+      };
     } else {
-      updated = [...cart, { product, quantity }];
+      updated = [...cart, { product, quantity: Math.min(Math.max(1, quantity), maxStock) }];
     }
     setCartState(updated);
     if (typeof window !== 'undefined') {
@@ -258,15 +264,17 @@ export function useAppStore() {
     }
   };
 
-  // Update Cart Quantity
+  // Update Cart Quantity (clamped to declared available stock)
   const updateCartQuantity = (productId: string, quantity: number) => {
     if (quantity <= 0) {
       removeFromCart(productId);
       return;
     }
-    const updated = cart.map((item) =>
-      item.product.id === productId ? { ...item, quantity } : item
-    );
+    const updated = cart.map((item) => {
+      if (item.product.id !== productId) return item;
+      const maxStock = item.product.status === 'available' ? Math.max(1, item.product.stock ?? 1) : 1;
+      return { ...item, quantity: Math.min(quantity, maxStock) };
+    });
     setCartState(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));

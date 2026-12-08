@@ -100,11 +100,10 @@ export default function CheckoutPage() {
     );
   }
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
-    // Validate that the user provided their complete address
     if (!addressData.hostelOrBuilding.trim()) {
       setErrorMessage('Please enter your Hostel Name, Hall of Residence, or Department Building.');
       return;
@@ -124,22 +123,43 @@ export default function CheckoutPage() {
 
     setIsProcessing(true);
 
-    // Save address if user opted in
-    if (saveAddress && typeof window !== 'undefined' && currentUser) {
-      localStorage.setItem(`punarnova_saved_address_${currentUser.id}`, JSON.stringify(addressData));
-    }
+    try {
+      const validateRes = await fetch('/api/orders/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            title: i.product.title,
+            quantity: i.quantity,
+            unitPrice: i.product.sellingPrice,
+            status: i.product.status,
+            stock: i.product.stock ?? 1,
+          })),
+        }),
+      });
+      const validation = await validateRes.json();
+      if (!validateRes.ok || !validation.valid) {
+        setErrorMessage(
+          validation.error || 'One or more items in your cart are unavailable or exceed stock.'
+        );
+        setIsProcessing(false);
+        return;
+      }
 
-    const fullAddress = [
-      addressData.hostelOrBuilding.trim(),
-      addressData.roomOrFlat.trim(),
-      addressData.campusLandmark.trim(),
-      addressData.city.trim(),
-      addressData.state.trim(),
-      addressData.pincode.trim(),
-    ].filter(Boolean).join(', ');
+      if (saveAddress && typeof window !== 'undefined' && currentUser) {
+        localStorage.setItem(`punarnova_saved_address_${currentUser.id}`, JSON.stringify(addressData));
+      }
 
-    setTimeout(() => {
-      // Place order in 'created' status so Admin can confirm, mark ready for handover, and complete
+      const fullAddress = [
+        addressData.hostelOrBuilding.trim(),
+        addressData.roomOrFlat.trim(),
+        addressData.campusLandmark.trim(),
+        addressData.city.trim(),
+        addressData.state.trim(),
+        addressData.pincode.trim(),
+      ].filter(Boolean).join(', ');
+
       const order = createOrder({
         buyerId: currentUser?.id || 'guest',
         buyerName: currentUser?.fullName || addressData.fullName,
@@ -150,11 +170,11 @@ export default function CheckoutPage() {
           quantity: i.quantity,
           unitPrice: i.product.sellingPrice,
         })),
-        subtotal,
-        platformFee,
+        subtotal: validation.subtotal,
+        platformFee: validation.platformFee,
         deliveryFee,
         studentDiscount,
-        totalAmount,
+        totalAmount: validation.totalAmount,
         paymentMethod,
         paymentStatus: paymentMethod === 'cash_on_pickup' ? 'pending' : 'completed',
         fulfillmentType,
@@ -162,9 +182,12 @@ export default function CheckoutPage() {
         deliveryAddress: `${fullAddress} (Contact: ${addressData.phoneNumber})`,
       });
 
-      setIsProcessing(false);
       setConfirmedOrder(order);
-    }, 1200);
+    } catch {
+      setErrorMessage('Network error while validating order availability. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (

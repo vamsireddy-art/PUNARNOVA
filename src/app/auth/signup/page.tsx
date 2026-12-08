@@ -22,24 +22,39 @@ import { InstitutionType, User } from '@/types';
 import { useAppStore } from '@/lib/store';
 import { registerAccount } from '@/lib/auth';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { Modal } from '@/components/ui/modal';
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { setCurrentUser, allInstitutions, addCustomInstitution } = useAppStore();
+  const { setCurrentUser, allInstitutions, addCustomInstitution, selectedCampus } = useAppStore();
 
   const [formData, setFormData] = useState({
     fullName: '',
     mobileNumber: '',
     otpCode: '',
     email: '',
-    institutionName: 'Indian Institute of Technology (IIT) Bombay',
-    institutionType: 'University' as InstitutionType,
+    institutionName: selectedCampus?.name || 'Aditya University (Surampalem)',
+    institutionType: (selectedCampus?.type || 'University') as InstitutionType,
     customInstitutionName: '',
     isCustomInstitution: false,
     password: '',
     confirmPassword: '',
-    acceptTerms: true,
+    acceptTerms: false,
   });
+
+  const [policyModal, setPolicyModal] = useState<'terms' | 'privacy' | null>(null);
+  const [consentError, setConsentError] = useState('');
+
+  // Keep suggested campus aligned with selectedCampus before user manually edits
+  useEffect(() => {
+    if (selectedCampus && !formData.isCustomInstitution) {
+      setFormData((prev) => ({
+        ...prev,
+        institutionName: selectedCampus.name,
+        institutionType: selectedCampus.type,
+      }));
+    }
+  }, [selectedCampus]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -162,9 +177,11 @@ export default function SignUpPage() {
     setErrorMessage('');
 
     if (!formData.acceptTerms) {
-      setErrorMessage('Please accept the campus community terms of service.');
+      setConsentError('You must accept the Terms of Service and Privacy Policy to create an account.');
+      setErrorMessage('Please accept the Terms of Service and Privacy Policy before completing registration.');
       return;
     }
+    setConsentError('');
 
     if (!otpVerified) {
       setErrorMessage('Please verify your educational email address via OTP before completing registration.');
@@ -216,6 +233,8 @@ export default function SignUpPage() {
         purchasesCount: 0,
         carbonSavedKg: 0,
         moneySavedInr: 0,
+        policyAcceptedVersion: '2026-12-v1',
+        policyAcceptedAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
       };
 
@@ -504,18 +523,43 @@ export default function SignUpPage() {
             </div>
           </div>
 
-          {/* Terms & Privacy acceptance */}
-          <label className="flex items-start space-x-2 text-[11px] text-[#64748B] pt-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={formData.acceptTerms}
-              onChange={(e) => setFormData({ ...formData, acceptTerms: e.target.checked })}
-              className="rounded text-[#10B981] focus:ring-[#10B981] mt-0.5"
-            />
-            <span>
-              I accept the <strong className="text-[#0B1F33]">Terms of Campus Service</strong> and consent to DPDP Act privacy safeguards for student verification.
-            </span>
-          </label>
+          {/* Terms & Privacy acceptance (Unchecked by default) */}
+          <div className="space-y-1.5 pt-2">
+            <label className="flex items-start space-x-2.5 text-xs text-body cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.acceptTerms}
+                onChange={(e) => {
+                  setFormData({ ...formData, acceptTerms: e.target.checked });
+                  if (e.target.checked) setConsentError('');
+                }}
+                aria-invalid={Boolean(consentError)}
+                className="rounded accent-primary mt-0.5 w-4 h-4 shrink-0"
+              />
+              <span className="leading-relaxed">
+                I accept the{' '}
+                <button
+                  type="button"
+                  onClick={() => setPolicyModal('terms')}
+                  className="text-primary font-semibold underline hover:text-primary-hover"
+                >
+                  Terms of Service
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => setPolicyModal('privacy')}
+                  className="text-primary font-semibold underline hover:text-primary-hover"
+                >
+                  Privacy Policy
+                </button>{' '}
+                (student verification IDs are stored privately and never shown to peers).
+              </span>
+            </label>
+            {consentError && (
+              <p className="text-error text-[11px] font-medium pl-6">{consentError}</p>
+            )}
+          </div>
 
           <button
             type="submit"
@@ -540,6 +584,48 @@ export default function SignUpPage() {
           </Link>
         </div>
       </div>
+
+      <Modal
+        isOpen={policyModal !== null}
+        onClose={() => setPolicyModal(null)}
+        title={policyModal === 'terms' ? 'PunarNova Terms of Service' : 'PunarNova Privacy Policy'}
+      >
+        {policyModal === 'terms' ? (
+          <div className="space-y-3 text-xs text-body leading-relaxed">
+            <p>
+              <strong className="text-heading">1. Campus Community Conduct:</strong> PunarNova is
+              intended for students buying, selling, and swapping genuine educational materials.
+              Pirated copies, prohibited items, and commercial spam are not permitted.
+            </p>
+            <p>
+              <strong className="text-heading">2. Safe Handovers:</strong> Meet only at
+              institution-approved campus handover spots (such as the library foyer or security
+              gate) and inspect items before completing payment.
+            </p>
+            <p>
+              <strong className="text-heading">3. Platform Fee:</strong> A flat ₹20 platform fee
+              applies to completed purchase orders; direct peer swaps carry ₹0 cash exchange.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 text-xs text-body leading-relaxed">
+            <p>
+              <strong className="text-heading">1. Verification Data Usage:</strong> Your institutional
+              email, phone number, and optional student ID document are used strictly to verify
+              campus enrollment and coordinate safe handovers.
+            </p>
+            <p>
+              <strong className="text-heading">2. Zero Public Exposure:</strong> Student ID images,
+              roll numbers, and personal phone numbers are never displayed publicly on product
+              listings or shared with browsing peers.
+            </p>
+            <p>
+              <strong className="text-heading">3. Account Control:</strong> You can update your
+              profile or log out anytime from Profile &amp; Settings.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

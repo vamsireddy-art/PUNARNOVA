@@ -26,6 +26,9 @@ export default function ExchangeMarketplacePage() {
   const exchangeableProducts = products.filter((p) => p.isExchangeAvailable && p.status === 'available');
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [campusScope, setCampusScope] = useState<'my_campus' | 'all_campuses'>(
+    selectedCampus ? 'my_campus' : 'all_campuses'
+  );
   const [selectedTargetProduct, setSelectedTargetProduct] = useState<Product | null>(null);
   const [myOfferedProductTitle, setMyOfferedProductTitle] = useState('');
   const [exchangeNote, setExchangeNote] = useState('');
@@ -37,9 +40,12 @@ export default function ExchangeMarketplacePage() {
     ? exchanges.filter((e) => e.requesterId === currentUser.id || e.ownerId === currentUser.id)
     : exchanges;
 
-  // Filter products matching search
+  // Filter products matching campus scope & search
   const filteredProducts = useMemo(() => {
     return exchangeableProducts.filter((p) => {
+      if (campusScope === 'my_campus' && selectedCampus && p.institutionId !== selectedCampus.id) {
+        return false;
+      }
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -49,7 +55,7 @@ export default function ExchangeMarketplacePage() {
         (p.exchangeWantedNotes && p.exchangeWantedNotes.toLowerCase().includes(q))
       );
     });
-  }, [exchangeableProducts, searchQuery]);
+  }, [exchangeableProducts, searchQuery, campusScope, selectedCampus]);
 
   // AI Smart Swap Matches: Finds high-probability mutual exchange pairings
   const smartMatches = useMemo(() => {
@@ -294,23 +300,54 @@ export default function ExchangeMarketplacePage() {
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-navy-900">
-              Campus Items Open for Barter ({filteredProducts.length})
+            <h2 className="text-lg font-bold text-heading">
+              {campusScope === 'my_campus' && selectedCampus
+                ? `Swap Items at ${selectedCampus.name} (${filteredProducts.length})`
+                : `All Campuses Open for Barter (${filteredProducts.length})`}
             </h2>
             <p className="text-xs text-muted">
               Sellers who are ready to accept peer textbook swaps instead of cash.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-80">
-            <input
-              type="text"
-              placeholder="Search by book title, author, subject..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs pl-9 pr-3 py-2.5 rounded-2xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-            />
-            <Search className="w-4 h-4 text-muted absolute left-3 top-3" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            {selectedCampus && (
+              <div className="inline-flex rounded-xl border border-border bg-surface p-1 text-xs font-semibold shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCampusScope('my_campus')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    campusScope === 'my_campus'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-body hover:text-heading'
+                  }`}
+                >
+                  My Campus
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCampusScope('all_campuses')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    campusScope === 'all_campuses'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-body hover:text-heading'
+                  }`}
+                >
+                  All Campuses
+                </button>
+              </div>
+            )}
+
+            <div className="relative w-full sm:w-72">
+              <input
+                type="text"
+                placeholder="Search by book title, author, subject..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border border-border bg-surface text-heading focus:outline-none focus:border-primary"
+              />
+              <Search className="w-4 h-4 text-muted absolute left-3 top-3" />
+            </div>
           </div>
         </div>
 

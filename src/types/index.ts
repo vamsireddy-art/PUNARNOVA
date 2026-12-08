@@ -76,6 +76,8 @@ export interface User {
   greenPoints?: number;
   badges?: AchievementBadge[];
   blockedUserIds?: string[];
+  policyAcceptedVersion?: string;
+  policyAcceptedAt?: string;
   createdAt: string;
 }
 
@@ -150,6 +152,7 @@ export interface Product {
   pickupLocationNotes?: string;
   deliveryAvailable: boolean;
   status: ProductStatus;
+  stock?: number;
   viewCount: number;
   wishlistCount: number;
   createdAt: string;
@@ -297,6 +300,9 @@ export interface AIPricePredictionResult {
     valueRetentionPercent: number;
   };
   modelName: string;
+  provenance?: 'ml_service' | 'client_estimate' | 'demo';
+  isEstimated?: boolean;
+  confidenceExplanation?: string;
   metrics: {
     mae: number;
     rmse: number;
@@ -311,6 +317,8 @@ export interface AIImageScanResult {
   edgeDefectsDetected: boolean;
   detectedBrand?: string;
   confidence: number;
+  provenance?: 'ml_service' | 'client_estimate' | 'demo';
+  isEstimated?: boolean;
   notes: string[];
 }
 

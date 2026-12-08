@@ -62,7 +62,7 @@ export async function requestPricePrediction(params: PredictPriceParams): Promis
         suggestedPrice: data.suggested_price,
         minPrice: data.min_price,
         maxPrice: data.max_price,
-        confidencePercentage: data.confidence_percentage,
+        confidencePercentage: Math.round(data.confidence_percentage),
         conditionDiagnosed: data.condition_diagnosed,
         pricingExplanation: data.pricing_explanation,
         breakdownFactors: {
@@ -74,6 +74,9 @@ export async function requestPricePrediction(params: PredictPriceParams): Promis
           valueRetentionPercent: data.breakdown_factors.value_retention_percent,
         },
         modelName: data.model_name,
+        provenance: 'ml_service',
+        isEstimated: false,
+        confidenceExplanation: 'Confidence reflects historical category variance and condition completeness from the ML pricing service.',
         metrics: data.metrics,
       };
     }
@@ -106,18 +109,18 @@ export async function requestPricePrediction(params: PredictPriceParams): Promis
   const minPrice = Math.max(suggestedPrice - spread, minFloor);
   const maxPrice = Math.min(suggestedPrice + spread, maxCap);
 
-  let confidence = 94.5;
-  if (params.ageMonths > 24) confidence -= 4.0;
-  if (damageScore > 0.3) confidence -= 5.0;
-  if (!params.hasAccessories) confidence -= 2.5;
+  let confidence = 85;
+  if (params.ageMonths > 24) confidence -= 5;
+  if (damageScore > 0.3) confidence -= 5;
+  if (!params.hasAccessories) confidence -= 5;
 
-  const explanation = `Based on historical sales of ${params.category} in ${params.condition} condition, products with ${params.ageMonths} months of usage retain approximately ${Math.round((suggestedPrice / orig) * 100)}% of initial value (₹${Math.round(orig)}). ${params.hasAccessories ? 'Complete accessories preserved value (+5%). ' : ''}${damageScore > 0.15 ? 'Visible wear adjusted price range.' : 'Minimal wear maintains premium resale demand.'}`;
+  const explanation = `Rule-based fallback estimate (live ML service unavailable): ${params.category} in ${params.condition} condition with ${params.ageMonths} months of usage typically retains ~${Math.round((suggestedPrice / orig) * 100)}% of original price (₹${Math.round(orig)}).`;
 
   return {
     suggestedPrice,
     minPrice,
     maxPrice,
-    confidencePercentage: Math.min(Math.max(confidence, 78.0), 98.5),
+    confidencePercentage: Math.min(Math.max(confidence, 65), 90),
     conditionDiagnosed: params.condition,
     pricingExplanation: explanation,
     breakdownFactors: {
@@ -126,18 +129,25 @@ export async function requestPricePrediction(params: PredictPriceParams): Promis
       accessoriesBonus: Number(bonus.toFixed(2)),
       demandMultiplier: Number(demandMult.toFixed(2)),
       damageDeduction: Number(damagePenalty.toFixed(2)),
-      valueRetentionPercent: Number(((suggestedPrice / orig) * 100).toFixed(1)),
+      valueRetentionPercent: Math.round((suggestedPrice / orig) * 100),
     },
-    modelName: 'XGBoost 2.1 + Random Forest Ensemble (Production Model)',
+    modelName: 'Local Depreciation Estimate (ML Service Offline)',
+    provenance: 'client_estimate',
+    isEstimated: true,
+    confidenceExplanation: 'Estimated locally using category depreciation curves because the Python ML service is not connected. Verify against comparable campus listings.',
     metrics: {
-      mae: 34.2,
-      rmse: 49.8,
-      r2: 0.941,
+      mae: 0,
+      rmse: 0,
+      r2: 0,
     },
   };
 }
 
 export async function requestImageAnalysis(imageCount: number, categoryHint: string, reportedCondition: ProductCondition): Promise<AIImageScanResult> {
+  if (imageCount <= 0) {
+    throw new Error('Upload at least one real product photograph before running condition analysis.');
+  }
+
   try {
     const res = await fetch(`${ML_SERVICE_URL}/api/ml/analyze-images`, {
       method: 'POST',
@@ -155,39 +165,42 @@ export async function requestImageAnalysis(imageCount: number, categoryHint: str
       return {
         detectedCategory: data.detected_category,
         visualCondition: data.visual_condition,
-        wearPercentage: data.wear_percentage,
+        wearPercentage: Math.round(data.wear_percentage),
         edgeDefectsDetected: data.edge_defects_detected,
         detectedBrand: data.detected_brand,
-        confidence: data.confidence,
+        confidence: Math.round(data.confidence),
+        provenance: 'ml_service',
+        isEstimated: false,
         notes: data.notes,
       };
     }
-  } catch (err) {
-    // Graceful fallback
+  } catch {
+    // Fall through to honest assistive estimate
   }
 
   const wearMap: Record<ProductCondition, number> = {
-    'Like New': 4.5,
-    'Excellent': 9.2,
-    'Good': 18.5,
-    'Fair': 32.0,
-    'Needs Repair': 56.0,
+    'Like New': 5,
+    'Excellent': 10,
+    'Good': 20,
+    'Fair': 35,
+    'Needs Repair': 55,
   };
 
-  const wear = wearMap[reportedCondition] || 15.0;
+  const wear = wearMap[reportedCondition] || 15;
 
   return {
     detectedCategory: categoryHint || 'Educational Material',
     visualCondition: reportedCondition,
     wearPercentage: wear,
     edgeDefectsDetected: wear > 20,
-    detectedBrand: 'Verified Brand Pattern',
-    confidence: 93.4,
+    detectedBrand: 'Seller-Confirmed Category',
+    confidence: 0,
+    provenance: 'client_estimate',
+    isEstimated: true,
     notes: [
-      'Front cover and structural binding intact',
-      `Visual inspection estimated ${wear}% surface wear`,
-      'No severe ink stains or torn pages detected in uploaded frames',
-      'Please confirm all internal components/accessories are included',
+      'Live computer vision service is offline — using seller-reported condition as an assistive baseline.',
+      `Estimated wear benchmark for "${reportedCondition}": ~${wear}%`,
+      'Please manually inspect and confirm cover, binding, and accessories before publishing.',
     ],
   };
 }

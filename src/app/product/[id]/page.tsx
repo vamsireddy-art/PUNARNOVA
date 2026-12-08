@@ -20,7 +20,11 @@ import { useAppStore } from '@/lib/store';
 import { ProductCard } from '@/components/product-card';
 import { ChatModal } from '@/components/chat-modal';
 import { ReportModal } from '@/components/report-modal';
-import { calculateDealScore } from '@/lib/deal-score';
+import {
+  calculateDealScore,
+  calculateMedianDiscountPercent,
+  calculateRetailDiscountPercent,
+} from '@/lib/deal-score';
 import { ProductGallery } from '@/components/ui/product-gallery';
 import { PriceCard } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -70,15 +74,23 @@ export default function ProductDetailPage() {
     .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
     .slice(0, 3);
 
-  const dealScore =
-    product.dealScore ||
-    calculateDealScore(
-      product.sellingPrice,
-      product.originalPrice,
-      product.categoryName,
-      product.condition,
-      products
-    );
+  const dealScore = calculateDealScore(
+    product.sellingPrice,
+    product.originalPrice,
+    product.categoryName,
+    product.condition,
+    products
+  );
+  const medianPct = calculateMedianDiscountPercent(
+    product.sellingPrice,
+    product.dealScore?.categoryMedianPrice || dealScore.categoryMedianPrice
+  );
+  const effectiveMedianPrice =
+    product.dealScore?.categoryMedianPrice || dealScore.categoryMedianPrice;
+  const retailPct = calculateRetailDiscountPercent(
+    product.sellingPrice,
+    product.originalPrice
+  );
 
   const matchingInst = allInstitutions.find(
     (i) =>
@@ -146,14 +158,22 @@ export default function ProductDetailPage() {
               <span className="font-semibold text-heading">
                 Fair Valuation Index: {dealScore.scoreOutOf100}/100 ({dealScore.grade})
               </span>
-              <Badge variant="success">
-                {dealScore.percentageBelowMedian}% Below Campus Median
-              </Badge>
+              {medianPct > 0 && (
+                <Badge variant="success">
+                  {medianPct}% Below Campus Median
+                </Badge>
+              )}
             </div>
             <p className="text-body leading-relaxed">{dealScore.assessmentNote}</p>
             <div className="flex items-center justify-between text-[11px] text-muted pt-2 border-t border-border">
-              <span>Category Median: ₹{dealScore.categoryMedianPrice}</span>
-              <span>Condition: {product.condition}</span>
+              <span>Campus Median: ₹{effectiveMedianPrice}</span>
+              <span>
+                {product.status === 'sold'
+                  ? 'Sold Out'
+                  : (product.stock ?? 1) === 1
+                  ? 'Single-item availability'
+                  : `${product.stock} units available`}
+              </span>
             </div>
           </div>
         </div>
@@ -177,7 +197,7 @@ export default function ProductDetailPage() {
             originalPrice={product.originalPrice}
             note={
               product.originalPrice > product.sellingPrice
-                ? `Saves ₹${(product.originalPrice - product.sellingPrice).toLocaleString('en-IN')} vs. retail price`
+                ? `Saves ₹${(product.originalPrice - product.sellingPrice).toLocaleString('en-IN')} (${retailPct}% off retail)`
                 : undefined
             }
           />

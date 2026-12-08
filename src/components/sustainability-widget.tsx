@@ -53,7 +53,11 @@ export function SustainabilityWidget() {
           <p className="text-2xl font-bold font-heading text-heading tracking-tight">
             {environmentalStats.totalItemsReused.toLocaleString('en-IN')}
           </p>
-          <p className="text-[11px] text-muted mt-1">Verified exchanges &amp; orders</p>
+          <p className="text-[11px] text-muted mt-1">
+            {environmentalStats.totalItemsReused === 0
+              ? 'No completed handovers yet'
+              : 'Verified exchanges & orders'}
+          </p>
         </div>
 
         <div className="bg-surface-secondary border border-border rounded-xl p-4">

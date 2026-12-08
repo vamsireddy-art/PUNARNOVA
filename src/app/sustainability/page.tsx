@@ -160,38 +160,45 @@ export default function SustainabilityDashboardPage() {
           <span className="text-xs text-muted">Ranked by verified reuse volume and completed swaps</span>
         </div>
 
-        <div className="divide-y divide-border text-xs">
-          {campusRankings.map((entry, idx) => (
-            <div key={entry.institution.id} className="py-3.5 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <span className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs ${
-                  idx === 0
-                    ? 'bg-amber-100 text-amber-800'
-                    : idx === 1
-                    ? 'bg-slate-200 text-body'
-                    : idx === 2
-                    ? 'bg-amber-800/10 text-amber-900'
-                    : 'bg-surface-secondary text-muted'
-                }`}>
-                  #{idx + 1}
-                </span>
-                <div>
-                  <h3 className="font-bold text-heading text-sm">{entry.institution.name}</h3>
-                  <p className="text-[11px] text-muted">
-                    {entry.institution.city}, {entry.institution.state} • Domain: {entry.institution.emailDomain || 'verified'}
-                  </p>
+        {campusRankings.every((c) => c.points === 0) ? (
+          <div className="py-8 text-center text-xs text-muted space-y-1">
+            <p className="font-semibold text-heading">No completed handovers yet</p>
+            <p>Campus sustainability rankings will populate automatically as verified purchases and swaps complete.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border text-xs">
+            {campusRankings.map((entry, idx) => (
+              <div key={entry.institution.id} className="py-3.5 flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <span className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs ${
+                    idx === 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : idx === 1
+                      ? 'bg-slate-200 text-body'
+                      : idx === 2
+                      ? 'bg-amber-800/10 text-amber-900'
+                      : 'bg-surface-secondary text-muted'
+                  }`}>
+                    #{idx + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-heading text-sm">{entry.institution.name}</h3>
+                    <p className="text-[11px] text-muted">
+                      {entry.institution.city}, {entry.institution.state} • Domain: {entry.institution.emailDomain || 'verified'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-right space-y-0.5">
+                  <span className="font-black text-heading text-sm block">{entry.points} Green Points</span>
+                  <span className="text-[11px] text-primary font-bold block">
+                    {entry.itemsReused} items • {entry.co2SavedKg} kg CO₂ saved
+                  </span>
                 </div>
               </div>
-
-              <div className="text-right space-y-0.5">
-                <span className="font-black text-heading text-sm block">{entry.points} Green Points</span>
-                <span className="text-[11px] text-primary font-bold block">
-                  {entry.itemsReused} items • {entry.co2SavedKg} kg CO₂ saved
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Green Rewards & Achievement Badges */}

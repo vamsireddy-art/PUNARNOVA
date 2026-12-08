@@ -163,6 +163,7 @@ export default function CheckoutPage() {
       const order = createOrder({
         buyerId: currentUser?.id || 'guest',
         buyerName: currentUser?.fullName || addressData.fullName,
+        buyerEmail: currentUser?.email,
         sellerId: cart[0]?.product.sellerId || 'seller-1',
         sellerName: cart[0]?.product.sellerName || 'Verified Peer',
         items: cart.map((i) => ({

@@ -1,23 +1,23 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { 
-  User, 
-  Product, 
-  CartItem, 
-  Order, 
+import {
+  User,
+  Product,
+  CartItem,
+  Order,
   OrderStatus,
-  Conversation, 
-  VerificationRequest, 
+  Conversation,
+  VerificationRequest,
   VerificationStatus,
-  ProductExchange, 
+  ProductExchange,
   NotificationItem,
   Institution,
   ProductReport,
   EnvironmentalStats,
   AchievementBadge
 } from '@/types';
-import { updateRegisteredAccountVerification } from './auth';
+import { getRegisteredAccounts, updateRegisteredAccountVerification } from './auth';
 import { MOCK_USERS, MOCK_PRODUCTS, MOCK_INSTITUTIONS, MOCK_CATEGORIES } from './mock-data';
 
 const STORAGE_KEYS = {
@@ -174,7 +174,7 @@ export function useAppStore() {
   };
 
   // Deprecated demo switcher kept for clean signature compatibility
-  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => {};
+  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => { };
 
   // Select Campus
   const setSelectedCampus = (campus: Institution | null) => {
@@ -346,6 +346,7 @@ export function useAppStore() {
 
   // Update Order Status (Admin & Seller Handover Confirmation)
   const updateOrderStatus = (orderId: string, status: OrderStatus, notes?: string) => {
+    const targetOrder = orders.find((o) => o.id === orderId);
     const updatedOrders = orders.map((o) => {
       if (o.id === orderId) {
         return {
@@ -360,7 +361,6 @@ export function useAppStore() {
       localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updatedOrders));
     }
 
-    const targetOrder = orders.find((o) => o.id === orderId);
     if (targetOrder) {
       addNotification({
         id: `notif-${Date.now()}`,
@@ -372,6 +372,51 @@ export function useAppStore() {
         isRead: false,
         createdAt: new Date().toISOString(),
       });
+
+      // Dispatch order confirmation email to the buyer when order is confirmed
+      if (status === 'confirmed' && targetOrder.orderStatus !== 'confirmed' && typeof window !== 'undefined') {
+        const accounts = getRegisteredAccounts();
+        const matchedAccount = accounts.find(
+          (acc) =>
+            acc.user.id === targetOrder.buyerId ||
+            (targetOrder.buyerName &&
+              acc.user.fullName.toLowerCase() === targetOrder.buyerName.toLowerCase())
+        );
+        const recipientEmail =
+          targetOrder.buyerEmail ||
+          matchedAccount?.user.email ||
+          (currentUser?.id === targetOrder.buyerId ? currentUser.email : undefined);
+
+        if (recipientEmail) {
+          fetch('/api/orders/confirm-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              toEmail: recipientEmail,
+              buyerName: targetOrder.buyerName,
+              orderNumber: targetOrder.orderNumber,
+              totalAmount: targetOrder.totalAmount,
+              pickupCode: targetOrder.pickupCode,
+              deliveryAddress: targetOrder.deliveryAddress,
+              fulfillmentType: targetOrder.fulfillmentType,
+              items: targetOrder.items.map((item) => ({
+                title: item.product.title,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+              })),
+            }),
+          })
+            .then(async (res) => {
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                console.warn('[Order Confirmation Email] Failed:', err.error || res.status);
+              }
+            })
+            .catch((err) => {
+              console.warn('[Order Confirmation Email] Network error:', err);
+            });
+        }
+      }
     }
   };
 

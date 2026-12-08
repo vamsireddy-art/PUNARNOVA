@@ -27,6 +27,7 @@ export default function MyOrdersPage() {
   const { orders, currentUser, updateOrderStatus } = useAppStore();
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'created' | 'confirmed' | 'ready' | 'completed'>('all');
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
   if (!currentUser) {
     return (
@@ -71,10 +72,59 @@ export default function MyOrdersPage() {
 
   const handleAdminStatusChange = (orderId: string, newStatus: OrderStatus) => {
     setStatusUpdatingId(orderId);
+    const target = orders.find((o) => o.id === orderId);
     updateOrderStatus(orderId, newStatus);
+    if (newStatus === 'confirmed' && target) {
+      setStatusFeedback(
+        `Order #${target.orderNumber} is confirmed! Scooter rider dispatched and confirmation email sent to buyer.`
+      );
+    } else if (target) {
+      setStatusFeedback(`Order #${target.orderNumber} updated to ${newStatus.replace(/_/g, ' ')}.`);
+    }
     setTimeout(() => {
       setStatusUpdatingId(null);
     }, 400);
+  };
+
+  const getRiderProgress = (status: OrderStatus) => {
+    switch (status) {
+      case 'created':
+        return {
+          trackPercent: 0,
+          isMoving: false,
+          badgeText: 'Order Placed — Rider on Standby',
+          badgeTone: 'bg-amber-50 text-amber-800 border-amber-200',
+        };
+      case 'confirmed':
+        return {
+          trackPercent: 33.33,
+          isMoving: true,
+          badgeText: 'Order Confirmed — Scooter Rider Dispatched',
+          badgeTone: 'bg-primary-soft text-primary border-primary/25',
+        };
+      case 'ready_for_handover':
+      case 'ready_for_pickup':
+        return {
+          trackPercent: 66.67,
+          isMoving: true,
+          badgeText: 'Scooter Rider En Route — Ready for Handover',
+          badgeTone: 'bg-purple-50 text-purple-800 border-purple-200',
+        };
+      case 'completed':
+        return {
+          trackPercent: 100,
+          isMoving: false,
+          badgeText: 'Delivered — Handover Completed',
+          badgeTone: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        };
+      default:
+        return {
+          trackPercent: 0,
+          isMoving: false,
+          badgeText: 'Order Cancelled',
+          badgeTone: 'bg-rose-50 text-rose-800 border-rose-200',
+        };
+    }
   };
 
   const getStatusBadge = (status: OrderStatus) => {
@@ -232,6 +282,22 @@ export default function MyOrdersPage() {
         </div>
       </div>
 
+      {statusFeedback && (
+        <div className="p-3.5 rounded-2xl bg-primary-soft border border-primary/25 text-primary text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{statusFeedback}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusFeedback(null)}
+            className="text-primary hover:underline text-[11px] font-bold shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Orders List */}
       {filteredOrders.length === 0 ? (
         <div className="bg-surface rounded-3xl border border-border p-12 text-center max-w-md mx-auto shadow-sm">
@@ -362,65 +428,155 @@ export default function MyOrdersPage() {
                 ))}
               </div>
 
-              {/* Progress Stepper Timeline */}
+              {/* Progress Stepper Timeline with Scooter Delivery Rider */}
               <div className="p-4 sm:p-5 bg-surface-secondary/70 border-t border-border">
-                <div className="grid grid-cols-4 gap-2 text-center max-w-2xl mx-auto text-[11px] font-semibold">
-                  {/* Step 1: Placed */}
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1 text-xs font-bold ${
-                      getStepState(order.orderStatus, 'created') === 'done' || getStepState(order.orderStatus, 'created') === 'active'
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-slate-200 text-muted'
-                    }`}>
-                      1
-                    </div>
-                    <span className={getStepState(order.orderStatus, 'created') === 'active' ? 'text-navy-900 font-bold' : 'text-muted'}>
-                      Order Placed
-                    </span>
-                  </div>
+                {(() => {
+                  const rider = getRiderProgress(order.orderStatus);
+                  const isCancelled = order.orderStatus === 'cancelled';
 
-                  {/* Step 2: Confirmed */}
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1 text-xs font-bold ${
-                      getStepState(order.orderStatus, 'confirmed') === 'done' || getStepState(order.orderStatus, 'confirmed') === 'active'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-slate-200 text-muted'
-                    }`}>
-                      2
-                    </div>
-                    <span className={getStepState(order.orderStatus, 'confirmed') === 'active' ? 'text-primary font-bold' : 'text-muted'}>
-                      Confirmed
-                    </span>
-                  </div>
+                  return (
+                    <div className="max-w-2xl mx-auto">
+                      {/* Rider Live Status Pill */}
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${rider.badgeTone}`}
+                        >
+                          {rider.isMoving && (
+                            <span className="w-2 h-2 rounded-full bg-current animate-ping" />
+                          )}
+                          <span>{rider.badgeText}</span>
+                        </span>
+                        {!isCancelled && (
+                          <span className="text-[11px] font-semibold text-muted">
+                            {Math.round(rider.trackPercent)}% Complete
+                          </span>
+                        )}
+                      </div>
 
-                  {/* Step 3: Ready for Handover */}
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1 text-xs font-bold ${
-                      getStepState(order.orderStatus, 'ready') === 'done' || getStepState(order.orderStatus, 'ready') === 'active'
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-slate-200 text-muted'
-                    }`}>
-                      3
-                    </div>
-                    <span className={getStepState(order.orderStatus, 'ready') === 'active' ? 'text-purple-600 font-bold' : 'text-muted'}>
-                      Ready for Handover
-                    </span>
-                  </div>
+                      {!isCancelled && (
+                        <div className="relative pt-11">
+                          {/* Connecting Road Track */}
+                          <div className="absolute left-[12.5%] right-[12.5%] top-[59px] h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-emerald-500 via-primary to-emerald-600 rounded-full transition-all duration-700 ease-out"
+                              style={{ width: `${rider.trackPercent}%` }}
+                            />
+                          </div>
 
-                  {/* Step 4: Completed */}
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1 text-xs font-bold ${
-                      getStepState(order.orderStatus, 'completed') === 'done' || getStepState(order.orderStatus, 'completed') === 'active'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-muted'
-                    }`}>
-                      4
+                          {/* Animated Delivery Man on Scooter */}
+                          <div className="absolute left-[12.5%] right-[12.5%] top-0 h-11 pointer-events-none">
+                            <div
+                              className="absolute bottom-0 -translate-x-1/2 transition-all duration-700 ease-out"
+                              style={{ left: `${rider.trackPercent}%` }}
+                              aria-label={rider.badgeText}
+                            >
+                              <div className={rider.isMoving ? 'animate-bounce' : ''} style={{ animationDuration: '1.2s' }}>
+                                <svg
+                                  width="46"
+                                  height="36"
+                                  viewBox="0 0 64 48"
+                                  fill="none"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="drop-shadow-sm"
+                                >
+                                  {/* Motion speed lines when moving */}
+                                  {rider.isMoving && (
+                                    <g stroke="#16A34A" strokeWidth="2" strokeLinecap="round" opacity="0.75">
+                                      <line x1="2" y1="22" x2="10" y2="22" />
+                                      <line x1="0" y1="28" x2="8" y2="28" />
+                                      <line x1="4" y1="34" x2="11" y2="34" />
+                                    </g>
+                                  )}
+                                  {/* Delivery Box on rear rack */}
+                                  <rect x="11" y="18" width="13" height="11" rx="2.5" fill="#166534" stroke="#14532D" strokeWidth="1.5" />
+                                  <path d="M15 23.5H20" stroke="#A7C4A0" strokeWidth="1.5" strokeLinecap="round" />
+                                  {/* Rider Body & Jacket */}
+                                  <path d="M27 19C27 16.8 28.8 15 31 15H35C36.7 15 38 16.3 38 18V25H27V19Z" fill="#15803D" />
+                                  {/* Rider Arm to Handlebar */}
+                                  <path d="M36 18L44 21" stroke="#15803D" strokeWidth="3.5" strokeLinecap="round" />
+                                  {/* Rider Head & Helmet */}
+                                  <circle cx="33" cy="10" r="5" fill="#FDE68A" />
+                                  <path d="M27.5 10.5C27.5 7 30 4.5 33.5 4.5C36.8 4.5 39 6.8 39 10H27.5Z" fill="#166534" />
+                                  <rect x="34" y="8" width="4.5" height="2.2" rx="1" fill="#DCFCE7" />
+                                  {/* Scooter Frame */}
+                                  <path d="M14 33H24L29 27H40L45 19H49" stroke="#1F2937" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                                  <path d="M22 31C22 27.5 24.5 25 28 25H39C42 25 45 27.5 46 31H22Z" fill="#22C55E" />
+                                  {/* Front Mudguard & Headlight */}
+                                  <circle cx="48.5" cy="20" r="2" fill="#FBBF24" />
+                                  {/* Rear Wheel */}
+                                  <circle cx="19" cy="36" r="6" fill="#1F2937" />
+                                  <circle cx="19" cy="36" r="2.5" fill="#E5E7EB" />
+                                  {/* Front Wheel */}
+                                  <circle cx="47" cy="36" r="6" fill="#1F2937" />
+                                  <circle cx="47" cy="36" r="2.5" fill="#E5E7EB" />
+                                </svg>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 4 Steps Grid */}
+                          <div className="relative z-10 grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
+                            {/* Step 1: Placed */}
+                            <div className="flex flex-col items-center">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1.5 text-xs font-bold ring-4 ring-surface-secondary transition-colors ${
+                                getStepState(order.orderStatus, 'created') === 'done' || getStepState(order.orderStatus, 'created') === 'active'
+                                  ? 'bg-emerald-500 text-white'
+                                  : 'bg-slate-200 text-muted'
+                              }`}>
+                                1
+                              </div>
+                              <span className={getStepState(order.orderStatus, 'created') === 'active' ? 'text-navy-900 font-bold' : 'text-muted'}>
+                                Order Placed
+                              </span>
+                            </div>
+
+                            {/* Step 2: Confirmed */}
+                            <div className="flex flex-col items-center">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1.5 text-xs font-bold ring-4 ring-surface-secondary transition-colors ${
+                                getStepState(order.orderStatus, 'confirmed') === 'done' || getStepState(order.orderStatus, 'confirmed') === 'active'
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-slate-200 text-muted'
+                              }`}>
+                                2
+                              </div>
+                              <span className={getStepState(order.orderStatus, 'confirmed') === 'active' ? 'text-primary font-bold' : 'text-muted'}>
+                                Confirmed
+                              </span>
+                            </div>
+
+                            {/* Step 3: Ready for Handover */}
+                            <div className="flex flex-col items-center">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1.5 text-xs font-bold ring-4 ring-surface-secondary transition-colors ${
+                                getStepState(order.orderStatus, 'ready') === 'done' || getStepState(order.orderStatus, 'ready') === 'active'
+                                  ? 'bg-purple-600 text-white'
+                                  : 'bg-slate-200 text-muted'
+                              }`}>
+                                3
+                              </div>
+                              <span className={getStepState(order.orderStatus, 'ready') === 'active' ? 'text-purple-600 font-bold' : 'text-muted'}>
+                                Ready for Handover
+                              </span>
+                            </div>
+
+                            {/* Step 4: Completed */}
+                            <div className="flex flex-col items-center">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center mb-1.5 text-xs font-bold ring-4 ring-surface-secondary transition-colors ${
+                                getStepState(order.orderStatus, 'completed') === 'done' || getStepState(order.orderStatus, 'completed') === 'active'
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-slate-200 text-muted'
+                              }`}>
+                                4
+                              </div>
+                              <span className={getStepState(order.orderStatus, 'completed') === 'active' ? 'text-emerald-600 font-bold' : 'text-muted'}>
+                                Completed
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span className={getStepState(order.orderStatus, 'completed') === 'active' ? 'text-emerald-600 font-bold' : 'text-muted'}>
-                      Completed
-                    </span>
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
 
               {/* ADMIN ACTION CONTROLS (Only visible to Admin) */}

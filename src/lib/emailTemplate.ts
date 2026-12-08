@@ -106,3 +106,128 @@ export function generatePasswordResetEmailHtml(resetUrl: string, expiryMinutes: 
 </html>
 `;
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export interface OrderConfirmationEmailParams {
+  buyerName: string;
+  orderNumber: string;
+  totalAmount: number;
+  pickupCode?: string;
+  deliveryAddress?: string;
+  fulfillmentType?: string;
+  ordersUrl?: string;
+  items: {
+    title: string;
+    quantity: number;
+    unitPrice: number;
+  }[];
+}
+
+/**
+ * Generate branded HTML email for PunarNova Order Confirmation
+ */
+export function generateOrderConfirmationEmailHtml(params: OrderConfirmationEmailParams): string {
+  const buyerName = escapeHtml(params.buyerName || 'Student');
+  const orderNumber = escapeHtml(params.orderNumber);
+  const pickupCode = params.pickupCode ? escapeHtml(params.pickupCode) : '';
+  const deliveryAddress = params.deliveryAddress ? escapeHtml(params.deliveryAddress) : 'Campus Peer Handover Point';
+  const fulfillmentLabel =
+    params.fulfillmentType === 'campus_handover' || params.fulfillmentType === 'campus_pickup'
+      ? 'Campus Peer Handover'
+      : 'Campus Scooter Delivery';
+  const ordersUrl = params.ordersUrl ? escapeHtml(params.ordersUrl) : 'https://punarnova.vercel.app/orders';
+
+  const itemsRows = params.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding: 10px 0; border-bottom: 1px solid #E5E7EB; font-size: 13px; color: #1F2937;">
+          <strong>${escapeHtml(item.title)}</strong>
+          <div style="font-size: 11px; color: #6B7280;">Qty: ${item.quantity}</div>
+        </td>
+        <td style="padding: 10px 0; border-bottom: 1px solid #E5E7EB; text-align: right; font-size: 13px; font-weight: 700; color: #166534;">
+          ₹${(item.unitPrice * item.quantity).toLocaleString('en-IN')}
+        </td>
+      </tr>`
+    )
+    .join('');
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Order Confirmed #${orderNumber} — PunarNova</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FFFBEB; margin: 0; padding: 24px; color: #1F2937; }
+    .container { max-width: 560px; margin: 0 auto; background: #FFFFFF; border-radius: 16px; border: 1px solid #E5E7EB; overflow: hidden; box-shadow: 0 4px 12px rgba(22,101,52,0.08); }
+    .header { background: #166534; padding: 28px 24px; text-align: center; color: #FFFFFF; }
+    .header h1 { margin: 0; font-size: 24px; letter-spacing: -0.5px; }
+    .header p { margin: 6px 0 0; font-size: 13px; color: #DCFCE7; }
+    .content { padding: 28px 24px; }
+    .badge { display: inline-block; background: #DCFCE7; color: #166534; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid #A7C4A0; text-transform: uppercase; }
+    .otp-box { text-align: center; margin: 20px 0; background: #F5F5EB; padding: 16px; border-radius: 12px; border: 1px dashed #A7C4A0; }
+    .otp-code { font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #166534; font-family: monospace; }
+    .btn { display: inline-block; background-color: #166534; color: #FFFFFF !important; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px; }
+    .footer { text-align: center; font-size: 11px; color: #6B7280; padding: 16px 24px; background: #F5F5EB; border-top: 1px solid #E5E7EB; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>PunarNova</h1>
+      <p>Reuse More. Waste Less. &mdash; Student Circular Economy</p>
+    </div>
+    <div class="content">
+      <div style="text-align: center; margin-bottom: 16px;">
+        <span class="badge">Order Confirmed &bull; Rider Assigned</span>
+      </div>
+      <h2 style="font-size: 18px; margin: 0 0 8px; color: #1F2937;">Hi ${buyerName}, your order is confirmed!</h2>
+      <p style="font-size: 14px; color: #4B5563; line-height: 1.6; margin: 0 0 18px;">
+        Great news! Order <strong>#${orderNumber}</strong> has been confirmed and our campus delivery rider is preparing for handover.
+      </p>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+        ${itemsRows}
+        <tr>
+          <td style="padding: 12px 0 0; font-size: 14px; font-weight: 800; color: #1F2937;">Total Amount</td>
+          <td style="padding: 12px 0 0; text-align: right; font-size: 16px; font-weight: 800; color: #166534;">
+            ₹${Number(params.totalAmount || 0).toLocaleString('en-IN')}
+          </td>
+        </tr>
+      </table>
+
+      <div style="background: #F5F5EB; border: 1px solid #E5E7EB; border-radius: 12px; padding: 14px; font-size: 12px; color: #4B5563; line-height: 1.5;">
+        <div><strong>Fulfillment:</strong> ${fulfillmentLabel}</div>
+        <div style="margin-top: 4px;"><strong>Delivery / Handover Location:</strong> ${deliveryAddress}</div>
+      </div>
+
+      ${
+        pickupCode
+          ? `<div class="otp-box">
+              <div style="font-size: 11px; color: #6B7280; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Handover OTP Code</div>
+              <div class="otp-code">#${pickupCode}</div>
+            </div>`
+          : ''
+      }
+
+      <div style="text-align: center; margin-top: 22px;">
+        <a href="${ordersUrl}" class="btn">Track Order Progress</a>
+      </div>
+    </div>
+    <div class="footer">
+      &copy; ${new Date().getFullYear()} PunarNova. Circular Economy for Universities.
+    </div>
+  </div>
+</body>
+</html>
+`;
+}

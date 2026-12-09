@@ -1,0 +1,60 @@
+{
+  "model_version": "pn-pricing-ensemble-v2.5",
+  "dataset_origin": "synthetic_campus_benchmark_v1",
+  "trained_at": "2026-12-09T09:14:00.882961+00:00",
+  "train_samples": 1920,
+  "test_samples": 480,
+  "ensemble_weights": {
+    "random_forest": 0.45,
+    "gradient_boosting": 0.55
+  },
+  "models": [
+    {
+      "name": "Random Forest Regressor (scikit-learn)",
+      "mae": 139.29,
+      "rmse": 195.83,
+      "r2_score": 0.9506,
+      "dataset_size": 2400,
+      "status": "trained"
+    },
+    {
+      "name": "Gradient Boosting Regressor (scikit-learn)",
+      "mae": 99.91,
+      "rmse": 141.37,
+      "r2_score": 0.9743,
+      "dataset_size": 2400,
+      "status": "trained"
+    }
+  ],
+  "ensemble_metrics": {
+    "mae": 109.66,
+    "rmse": 156.86,
+    "r2_score": 0.9683
+  },
+  "feature_importance": [
+    {
+      "feature": "Original Purchase Price",
+      "weight": 0.6167
+    },
+    {
+      "feature": "Damage / Wear Score",
+      "weight": 0.2059
+    },
+    {
+      "feature": "Age / Usage Duration",
+      "weight": 0.1057
+    },
+    {
+      "feature": "Product Condition",
+      "weight": 0.0368
+    },
+    {
+      "feature": "Category & Demand",
+      "weight": 0.0318
+    },
+    {
+      "feature": "Accessories & Packaging",
+      "weight": 0.0032
+    }
+  ]
+}

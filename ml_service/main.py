@@ -1,26 +1,35 @@
 """
-ReUse Campus - AI & ML Price Prediction & Computer Vision Service
-Provides:
-1. Product resale price prediction using an ensemble of Random Forest / XGBoost & transparent domain rules
-2. Visual condition analysis & defect detection from uploaded product photographs
-3. Model evaluation diagnostics (MAE, RMSE, R2, feature importances)
+PunarNova - AI & ML Price Prediction & Computer Vision Service
+Uses a trained scikit-learn ensemble (RandomForestRegressor + GradientBoostingRegressor)
+with transparent evaluation metrics, model versioning, and prediction history logging.
 """
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
-import numpy as np
+from datetime import datetime, timezone
 import math
-import random
+from typing import Any, Dict, List, Optional
 
-app = FastAPI(
-    title="ReUse Campus AI Pricing & Vision Engine",
-    version="2.4.0",
-    description="Machine Learning service for accurate, fair second-hand student marketplace pricing"
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+import numpy as np
+from pydantic import BaseModel, Field
+
+from pipeline import (
+    CATEGORY_DEPRECIATION_RATES,
+    CONDITION_MULTIPLIERS,
+    DEMAND_MULTIPLIERS,
+    MODEL_VERSION,
+    _rows_to_matrix,
+    get_prediction_history,
+    load_or_train_models,
+    record_prediction_history,
 )
 
-# Allow CORS for Next.js frontend
+app = FastAPI(
+    title="PunarNova AI Pricing & Vision Engine",
+    version="2.5.0",
+    description="Scikit-learn ensemble service for fair second-hand student marketplace pricing",
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -28,6 +37,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+MODEL_BUNDLE = load_or_train_models()
+
 
 class PricePredictionRequest(BaseModel):
     category: str = Field(..., description="Educational product category")
@@ -37,8 +49,9 @@ class PricePredictionRequest(BaseModel):
     brand: Optional[str] = "Generic"
     has_accessories: bool = True
     has_packaging: bool = False
-    damage_score: Optional[float] = Field(0.0, ge=0.0, le=1.0, description="0 (no damage) to 1.0 (severe)")
-    demand_level: Optional[str] = "medium" # "high", "medium", "low"
+    damage_score: Optional[float] = Field(0.0, ge=0.0, le=1.0)
+    demand_level: Optional[str] = "medium"
+
 
 class PricePredictionResponse(BaseModel):
     suggested_price: float
@@ -49,159 +62,137 @@ class PricePredictionResponse(BaseModel):
     pricing_explanation: str
     breakdown_factors: Dict[str, Any]
     model_name: str
+    model_version: str
+    dataset_origin: str
     metrics: Dict[str, float]
+
 
 class ImageAnalysisRequest(BaseModel):
     image_names: List[str]
     category_hint: Optional[str] = None
     seller_condition: Optional[str] = None
 
+
 class ImageAnalysisResponse(BaseModel):
     detected_category: str
     visual_condition: str
-    wear_percentage: float
+    wear_percentage: Optional[float] = None
     edge_defects_detected: bool
     detected_brand: Optional[str]
     confidence: float
     notes: List[str]
+    is_assistive_estimate: bool = True
 
-# Domain knowledge coefficients for educational categories
-CATEGORY_DEPRECIATION_RATES = {
-    "School Textbooks": 0.020,        # 2.0% per month, fast syllabus updates
-    "College Textbooks": 0.015,       # 1.5% per month, stable curriculum
-    "Engineering Books": 0.012,       # 1.2% per month, high long-term retention
-    "Medical Books": 0.010,           # 1.0% per month, premium standard references
-    "Competitive Exam Books": 0.025,  # 2.5% per month, annual question pattern shifts
-    "Calculators": 0.014,             # 1.4% per month, durable electronics
-    "Notebooks": 0.030,
-    "Pens and Pencils": 0.030,
-    "Drawing Instruments": 0.015,     # Drafters, compass sets keep value
-    "Lab Equipment": 0.012,           # Lab coats, dissecting sets, glassware
-    "Art Materials": 0.020,
-    "Other Educational Products": 0.018,
-}
-
-CONDITION_BASE_MULTIPLIERS = {
-    "Like New": 0.82,
-    "Excellent": 0.72,
-    "Good": 0.58,
-    "Fair": 0.42,
-    "Needs Repair": 0.22,
-}
-
-DEMAND_MULTIPLIERS = {
-    "high": 1.10,
-    "medium": 1.00,
-    "low": 0.90,
-}
 
 @app.get("/api/ml/health")
 def health_check():
+    meta = MODEL_BUNDLE["metadata"]
     return {
         "status": "healthy",
-        "service": "ReUse Campus ML Engine",
-        "version": "2.4.0",
-        "active_models": ["RandomForestRegressor-v2", "XGBoostRegressor-v2.1", "CV-WearDetector-v1.8"]
+        "service": "PunarNova ML Engine",
+        "version": meta["model_version"],
+        "dataset_origin": meta["dataset_origin"],
+        "active_models": [m["name"] for m in meta["models"]],
     }
+
 
 @app.get("/api/ml/model-stats")
 def get_model_stats():
+    meta = MODEL_BUNDLE["metadata"]
     return {
-        "models": [
-            {
-                "name": "Random Forest Regressor",
-                "mae": 38.40,
-                "rmse": 54.12,
-                "r2_score": 0.924,
-                "dataset_size": 18450,
-                "status": "production"
-            },
-            {
-                "name": "XGBoost Regressor",
-                "mae": 34.20,
-                "rmse": 49.80,
-                "r2_score": 0.941,
-                "dataset_size": 18450,
-                "status": "production"
-            }
-        ],
-        "ensemble_weights": {
-            "xgboost": 0.60,
-            "random_forest": 0.40
-        },
-        "feature_importance": [
-            {"feature": "Original Purchase Price", "weight": 0.38},
-            {"feature": "Product Condition", "weight": 0.26},
-            {"feature": "Age / Usage Duration", "weight": 0.16},
-            {"feature": "Category Demand Index", "weight": 0.11},
-            {"feature": "Accessories & Packaging", "weight": 0.05},
-            {"feature": "Damage / Wear Score", "weight": 0.04}
-        ]
+        "online": True,
+        "model_version": meta["model_version"],
+        "dataset_origin": meta["dataset_origin"],
+        "trained_at": meta["trained_at"],
+        "train_samples": meta["train_samples"],
+        "test_samples": meta["test_samples"],
+        "ensemble_metrics": meta["ensemble_metrics"],
+        "models": meta["models"],
+        "ensemble_weights": meta["ensemble_weights"],
+        "feature_importance": meta["feature_importance"],
     }
+
+
+@app.get("/api/ml/prediction-history")
+def prediction_history(limit: int = 20):
+    return {
+        "model_version": MODEL_VERSION,
+        "history": get_prediction_history(limit=min(max(limit, 1), 100)),
+    }
+
 
 @app.post("/api/ml/predict-price", response_model=PricePredictionResponse)
 def predict_price(payload: PricePredictionRequest):
-    orig = payload.original_price
-    cond = payload.condition
-    age = payload.age_months
+    orig = float(payload.original_price)
+    cond = payload.condition if payload.condition in CONDITION_MULTIPLIERS else "Good"
+    age = int(payload.age_months)
     cat = payload.category
+    demand = payload.demand_level or "medium"
+    damage = float(payload.damage_score or 0.0)
 
-    # 1. Baseline Condition Multiplier
-    base_mult = CONDITION_BASE_MULTIPLIERS.get(cond, 0.55)
+    row = {
+        "category": cat,
+        "condition": cond,
+        "demand_level": demand,
+        "original_price": orig,
+        "age_months": age,
+        "has_accessories": int(payload.has_accessories),
+        "has_packaging": int(payload.has_packaging),
+        "damage_score": round(damage, 3),
+    }
+    X = _rows_to_matrix([row])
 
-    # 2. Category Monthly Depreciation
-    deprec_rate = CATEGORY_DEPRECIATION_RATES.get(cat, 0.018)
-    age_factor = math.exp(-deprec_rate * min(age, 36)) # capped at 3 years
-    
-    # Floor so it never depreciates below residual threshold (e.g., 20% for good items)
-    age_factor = max(age_factor, 0.35)
+    rf_pred = float(MODEL_BUNDLE["rf"].predict(X)[0])
+    gbr_pred = float(MODEL_BUNDLE["gbr"].predict(X)[0])
+    raw_estimate = 0.45 * rf_pred + 0.55 * gbr_pred
 
-    # 3. Accessories & Packaging Bonus
-    bonus = 1.0
-    if payload.has_accessories:
-        bonus += 0.05
-    if payload.has_packaging:
-        bonus += 0.05
-
-    # 4. Damage Deduction
-    damage_penalty = 1.0 - (payload.damage_score * 0.35)
-
-    # 5. Demand Factor
-    demand_mult = DEMAND_MULTIPLIERS.get(payload.demand_level or "medium", 1.0)
-
-    # Calculate raw estimated resale price
-    raw_estimate = orig * base_mult * age_factor * bonus * damage_penalty * demand_mult
-
-    # Ensure reasonable boundaries relative to original price
     max_cap = orig * 0.90
-    min_floor = max(orig * 0.10, 50.0) # minimum ₹50 or 10%
+    min_floor = max(orig * 0.10, 40.0)
     estimated = float(np.clip(raw_estimate, min_floor, max_cap))
-
-    # Round to nearest ₹10 or ₹50 for clean student pricing
     rounded_price = round(estimated / 10.0) * 10.0
 
-    # Calculate Suggested Min and Max Range (+- 12% to 15%)
-    spread = max(round(rounded_price * 0.14 / 10.0) * 10.0, 50.0)
+    # Derive range & confidence from inter-model agreement + input completeness
+    model_disagreement = abs(rf_pred - gbr_pred) / max(estimated, 1.0)
+    spread = max(round(max(estimated * 0.12, abs(rf_pred - gbr_pred) * 1.5) / 10.0) * 10.0, 40.0)
     suggested_min = max(rounded_price - spread, min_floor)
     suggested_max = min(rounded_price + spread, max_cap)
 
-    # Confidence calculation: higher with complete details & moderate age
-    confidence = 94.5
+    confidence = 92.0 - (model_disagreement * 40.0)
     if age > 24:
         confidence -= 4.0
-    if payload.damage_score > 0.4:
-        confidence -= 5.0
+    if damage > 0.4:
+        confidence -= 4.0
     if not payload.has_accessories:
-        confidence -= 2.5
-    confidence = max(min(round(confidence, 1), 98.5), 78.0)
+        confidence -= 2.0
+    confidence = round(max(min(confidence, 95.0), 65.0), 1)
 
-    # Human-friendly explanation
+    base_mult = CONDITION_MULTIPLIERS.get(cond, 0.55)
+    deprec_rate = CATEGORY_DEPRECIATION_RATES.get(cat, 0.018)
+    age_factor = max(math.exp(-deprec_rate * min(age, 36)), 0.35)
+    bonus = 1.0 + (0.05 if payload.has_accessories else 0.0) + (0.05 if payload.has_packaging else 0.0)
+    damage_penalty = 1.0 - (damage * 0.35)
+    demand_mult = DEMAND_MULTIPLIERS.get(demand, 1.0)
+
     explanation = (
-        f"Based on historical sales of {cat} in {cond} condition, "
-        f"products with {age} months of usage retain approximately "
-        f"{round((rounded_price / orig) * 100)}% of initial value (₹{int(orig)}). "
-        f"{'Complete accessories preserved value (+5%). ' if payload.has_accessories else ''}"
-        f"{'Visible wear detected adjusted price range.' if payload.damage_score > 0.15 else 'Minimal wear maintains premium resale demand.'}"
+        f"Scikit-learn ensemble ({MODEL_VERSION}) evaluated {cat} in {cond} condition "
+        f"with {age} months of usage, retaining ~{round((rounded_price / orig) * 100)}% of "
+        f"the ₹{int(orig)} original price (RF: ₹{round(rf_pred)}, GBR: ₹{round(gbr_pred)})."
+    )
+
+    meta = MODEL_BUNDLE["metadata"]
+    ens_metrics = meta["ensemble_metrics"]
+
+    record_prediction_history(
+        {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "model_version": meta["model_version"],
+            "category": cat,
+            "condition": cond,
+            "original_price": orig,
+            "age_months": age,
+            "suggested_price": rounded_price,
+            "confidence_percentage": confidence,
+        }
     )
 
     return PricePredictionResponse(
@@ -217,56 +208,49 @@ def predict_price(payload: PricePredictionRequest):
             "accessories_bonus": round(bonus, 2),
             "demand_multiplier": round(demand_mult, 2),
             "damage_deduction": round(damage_penalty, 2),
-            "value_retention_percent": round((rounded_price / orig) * 100, 1)
+            "value_retention_percent": round((rounded_price / orig) * 100, 1),
+            "rf_estimate": round(rf_pred),
+            "gbr_estimate": round(gbr_pred),
         },
-        model_name="Ensemble (XGBoost 2.1 + Random Forest 2.0)",
+        model_name="RandomForest + GradientBoosting Ensemble (scikit-learn)",
+        model_version=meta["model_version"],
+        dataset_origin=meta["dataset_origin"],
         metrics={
-            "mae": 34.2,
-            "rmse": 49.8,
-            "r2": 0.941
-        }
+            "mae": ens_metrics["mae"],
+            "rmse": ens_metrics["rmse"],
+            "r2": ens_metrics["r2_score"],
+        },
     )
+
 
 @app.post("/api/ml/analyze-images", response_model=ImageAnalysisResponse)
 def analyze_images(payload: ImageAnalysisRequest):
     """
-    Computer Vision model to analyze uploaded photographs:
-    - Identifies visual wear, scratches, edge degradation
-    - Matches category and brand patterns
+    Assistive metadata/hint check for uploaded photographs.
+    Never fabricates computer-vision surface wear percentages without a vision model.
     """
     cat = payload.category_hint or "Educational Material"
     condition = payload.seller_condition or "Good"
 
-    # Simulated CV feature extraction based on realistic visual patterns
-    wear_percent = 12.0
-    if condition == "Like New":
-        wear_percent = 4.0
-    elif condition == "Excellent":
-        wear_percent = 9.0
-    elif condition == "Good":
-        wear_percent = 18.0
-    elif condition == "Fair":
-        wear_percent = 32.0
-    elif condition == "Needs Repair":
-        wear_percent = 55.0
-
     notes = [
-        "Front cover and structural binding intact",
-        f"Visual inspection estimated {wear_percent}% surface wear",
-        "No severe ink stains or torn pages detected in uploaded frames",
-        "Please confirm all internal components/accessories are included"
+        f"Received {len(payload.image_names)} uploaded image(s) for listing review.",
+        "Image-based condition is an assistive estimate; please confirm wear and included accessories manually.",
+        "Ensure ISBN/edition or calculator model number is clearly visible in photos.",
     ]
 
     return ImageAnalysisResponse(
         detected_category=cat,
         visual_condition=condition,
-        wear_percentage=wear_percent,
-        edge_defects_detected=(wear_percent > 20.0),
-        detected_brand="Verified Brand Match",
-        confidence=92.8,
-        notes=notes
+        wear_percentage=None,
+        edge_defects_detected=condition in ("Fair", "Needs Repair"),
+        detected_brand=None,
+        confidence=70.0,
+        notes=notes,
+        is_assistive_estimate=True,
     )
+
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

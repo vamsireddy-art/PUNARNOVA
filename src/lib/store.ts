@@ -448,18 +448,32 @@ export function useAppStore() {
     return newEx;
   };
 
-  // Update Exchange Status
+  // Update Exchange Status (Accept, Complete, Decline, or Cancel)
   const updateExchangeStatus = (exchangeId: string, status: ProductExchange['status']) => {
     const updated = exchanges.map((ex) => {
       if (ex.id === exchangeId) {
         return {
           ...ex,
           status,
-          completedAt: status === 'completed' ? new Date().toISOString() : undefined,
+          completedAt: status === 'completed' ? new Date().toISOString() : ex.completedAt,
         };
       }
       return ex;
     });
+    setExchangesState(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
+    }
+  };
+
+  // Rate Completed Exchange
+  const rateExchange = (exchangeId: string, rating: number, ratingComment?: string) => {
+    const clampedRating = Math.min(5, Math.max(1, Math.round(rating)));
+    const updated = exchanges.map((ex) =>
+      ex.id === exchangeId
+        ? { ...ex, rating: clampedRating, ratingComment: ratingComment?.trim() || undefined }
+        : ex
+    );
     setExchangesState(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
@@ -680,6 +694,7 @@ export function useAppStore() {
     exchanges,
     proposeExchange,
     updateExchangeStatus,
+    rateExchange,
     productReports,
     reportProduct,
     blockUser,

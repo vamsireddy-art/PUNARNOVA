@@ -147,6 +147,42 @@ export default function CheckoutPage() {
         return;
       }
 
+      // Server-side payment order creation & verification for Razorpay
+      let verifiedPaymentStatus: 'pending' | 'completed' = 'pending';
+      if (paymentMethod === 'razorpay') {
+        const payOrderRes = await fetch('/api/payments/razorpay/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amountInr: validation.totalAmount,
+            receipt: `pn_${Date.now()}`,
+          }),
+        });
+        const payOrderData = await payOrderRes.json();
+        if (!payOrderRes.ok || !payOrderData.success) {
+          setErrorMessage(payOrderData.error || 'Could not initialize payment order.');
+          setIsProcessing(false);
+          return;
+        }
+
+        const verifyRes = await fetch('/api/payments/razorpay/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: payOrderData.orderId,
+            razorpay_payment_id: `pay_test_${Date.now()}`,
+            demoMode: payOrderData.provider === 'razorpay_sandbox_demo',
+          }),
+        });
+        const verifyData = await verifyRes.json();
+        if (!verifyRes.ok || !verifyData.verified) {
+          setErrorMessage(verifyData.error || 'Server payment verification failed.');
+          setIsProcessing(false);
+          return;
+        }
+        verifiedPaymentStatus = 'completed';
+      }
+
       if (saveAddress && typeof window !== 'undefined' && currentUser) {
         localStorage.setItem(`punarnova_saved_address_${currentUser.id}`, JSON.stringify(addressData));
       }
@@ -177,7 +213,7 @@ export default function CheckoutPage() {
         studentDiscount,
         totalAmount: validation.totalAmount,
         paymentMethod,
-        paymentStatus: paymentMethod === 'cash_on_pickup' ? 'pending' : 'completed',
+        paymentStatus: verifiedPaymentStatus,
         fulfillmentType,
         orderStatus: 'created',
         deliveryAddress: `${fullAddress} (Contact: ${addressData.phoneNumber})`,

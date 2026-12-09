@@ -244,11 +244,13 @@ export interface ProductExchange {
   ownerId: string;
   ownerName: string;
   ownerCampus: string;
-  status: 'proposed' | 'accepted' | 'ready_for_swap' | 'completed' | 'declined';
+  status: 'proposed' | 'accepted' | 'ready_for_swap' | 'completed' | 'declined' | 'cancelled';
   notes: string;
   handoverSpot?: string;
   createdAt: string;
   completedAt?: string;
+  rating?: number;
+  ratingComment?: string;
 }
 
 export interface ProductReport {

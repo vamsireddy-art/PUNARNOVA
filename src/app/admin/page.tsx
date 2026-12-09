@@ -36,6 +36,30 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<'verifications' | 'orders' | 'products' | 'ai_performance' | 'moderation'>('verifications');
   const [selectedVerificationDoc, setSelectedVerificationDoc] = useState<any | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [mlStats, setMlStats] = useState<{
+    online: boolean;
+    model_version?: string;
+    dataset_origin?: string;
+    test_samples?: number;
+    ensemble_metrics?: { mae: number; rmse: number; r2_score: number };
+    feature_importance?: { feature: string; weight: number }[];
+    message?: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch('/api/ml/model-stats')
+      .then((r) => r.json())
+      .then((data) => {
+        if (active) setMlStats(data);
+      })
+      .catch(() => {
+        if (active) setMlStats({ online: false, message: 'Unable to reach ML stats endpoint.' });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // RBAC Guard
   if (!currentUser || currentUser.role !== 'admin') {
@@ -434,61 +458,83 @@ export default function AdminDashboardPage() {
       {activeTab === 'ai_performance' && (
         <div className="space-y-6">
           <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
                 <Cpu className="w-5 h-5 text-brand-blue" />
-                <h3 className="font-bold text-navy-900 text-base">Model Accuracy & Loss Benchmarks</h3>
+                <div>
+                  <h3 className="font-bold text-navy-900 text-base">
+                    Scikit-Learn Ensemble Benchmarks ({mlStats?.model_version || 'pn-pricing-ensemble-v2.5'})
+                  </h3>
+                  <p className="text-[11px] text-muted">
+                    Dataset: {mlStats?.dataset_origin || 'synthetic_campus_benchmark_v1'}
+                    {mlStats?.test_samples ? ` • Held-out test split: ${mlStats.test_samples} samples` : ''}
+                  </p>
+                </div>
               </div>
-              <span className="text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-bold">
-                Status: Optimal Convergence
+              <span
+                className={`text-xs px-3 py-1 rounded-full font-bold ${
+                  mlStats?.online
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                }`}
+              >
+                {mlStats?.online ? 'FastAPI ML Service: Online' : 'ML Service Offline (Heuristic Fallback)'}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="p-4 bg-surface-secondary rounded-xl border border-border">
-                <span className="text-muted block text-[11px]">Mean Absolute Error (MAE)</span>
-                <span className="text-2xl font-black text-navy-900">₹34.20</span>
-                <span className="text-[10px] text-emerald-600 block mt-0.5">&plusmn; 4.1% of item value</span>
-              </div>
+            {mlStats?.online && mlStats.ensemble_metrics ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 bg-surface-secondary rounded-xl border border-border">
+                    <span className="text-muted block text-[11px]">Mean Absolute Error (MAE)</span>
+                    <span className="text-2xl font-black text-navy-900">
+                      ₹{mlStats.ensemble_metrics.mae.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-emerald-600 block mt-0.5">Held-out test evaluation</span>
+                  </div>
 
-              <div className="p-4 bg-surface-secondary rounded-xl border border-border">
-                <span className="text-muted block text-[11px]">Root Mean Squared Error (RMSE)</span>
-                <span className="text-2xl font-black text-navy-900">₹49.80</span>
-                <span className="text-[10px] text-muted block mt-0.5">Penalizes outliers</span>
-              </div>
+                  <div className="p-4 bg-surface-secondary rounded-xl border border-border">
+                    <span className="text-muted block text-[11px]">Root Mean Squared Error (RMSE)</span>
+                    <span className="text-2xl font-black text-navy-900">
+                      ₹{mlStats.ensemble_metrics.rmse.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-muted block mt-0.5">Penalizes larger price errors</span>
+                  </div>
 
-              <div className="p-4 bg-surface-secondary rounded-xl border border-border">
-                <span className="text-muted block text-[11px]">Coefficient of Determination (R²)</span>
-                <span className="text-2xl font-black text-brand-blue">0.941</span>
-                <span className="text-[10px] text-emerald-600 block mt-0.5">94.1% variance explained</span>
-              </div>
-            </div>
+                  <div className="p-4 bg-surface-secondary rounded-xl border border-border">
+                    <span className="text-muted block text-[11px]">Coefficient of Determination (R²)</span>
+                    <span className="text-2xl font-black text-brand-blue">
+                      {mlStats.ensemble_metrics.r2_score.toFixed(4)}
+                    </span>
+                    <span className="text-[10px] text-emerald-600 block mt-0.5">
+                      {(mlStats.ensemble_metrics.r2_score * 100).toFixed(1)}% variance explained
+                    </span>
+                  </div>
+                </div>
 
-            <div className="p-4 bg-primary-soft border border-primary/25 rounded-xl text-xs text-primary space-y-2">
-              <h4 className="font-bold text-navy-900">Feature Importance Weights:</h4>
-              <div className="space-y-1.5 text-[11px]">
-                <div className="flex justify-between">
-                  <span>1. Original Purchase Price (MSRP):</span>
-                  <span className="font-mono font-bold">38%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>2. Product Condition Classification:</span>
-                  <span className="font-mono font-bold">26%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>3. Age & Monthly Usage Duration:</span>
-                  <span className="font-mono font-bold">16%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>4. Educational Category Demand Index:</span>
-                  <span className="font-mono font-bold">11%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>5. Complete Accessories & Original Packaging:</span>
-                  <span className="font-mono font-bold">9%</span>
-                </div>
+                {mlStats.feature_importance && mlStats.feature_importance.length > 0 && (
+                  <div className="p-4 bg-primary-soft border border-primary/25 rounded-xl text-xs text-primary space-y-2">
+                    <h4 className="font-bold text-navy-900">Learned Feature Importance Weights:</h4>
+                    <div className="space-y-1.5 text-[11px]">
+                      {mlStats.feature_importance.map((fi, idx) => (
+                        <div key={fi.feature} className="flex justify-between">
+                          <span>{idx + 1}. {fi.feature}:</span>
+                          <span className="font-mono font-bold">{(fi.weight * 100).toFixed(1)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+                <p className="font-bold">Live FastAPI ML Service Not Running</p>
+                <p>
+                  {mlStats?.message ||
+                    'Start ml_service with `uvicorn main:app --port 8000` to view live scikit-learn held-out metrics and feature importances.'}
+                </p>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

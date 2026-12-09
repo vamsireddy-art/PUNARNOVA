@@ -16,13 +16,15 @@ import {
   Zap,
   Building,
   Check,
-  X
+  X,
+  Star
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
+import { findTopSwapMatches } from '@/lib/swap-matcher';
 import { ProductExchange, Product } from '@/types';
 
 export default function ExchangeMarketplacePage() {
-  const { products, currentUser, exchanges, proposeExchange, updateExchangeStatus, allInstitutions, selectedCampus } = useAppStore();
+  const { products, currentUser, exchanges, proposeExchange, updateExchangeStatus, rateExchange, allInstitutions, selectedCampus } = useAppStore();
   const exchangeableProducts = products.filter((p) => p.isExchangeAvailable && p.status === 'available');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,39 +59,14 @@ export default function ExchangeMarketplacePage() {
     });
   }, [exchangeableProducts, searchQuery, campusScope, selectedCampus]);
 
-  // AI Smart Swap Matches: Finds high-probability mutual exchange pairings
+  // Smart Swap Compatibility Engine: Multi-factor scoring across category, condition, value parity & wanted notes
   const smartMatches = useMemo(() => {
-    const pairs: { itemA: Product; itemB: Product; matchScore: number; reason: string }[] = [];
-    for (let i = 0; i < exchangeableProducts.length; i++) {
-      for (let j = i + 1; j < exchangeableProducts.length; j++) {
-        const a = exchangeableProducts[i];
-        const b = exchangeableProducts[j];
-        if (a.sellerId !== b.sellerId) {
-          // Check if Wanted notes align with title or subject
-          const aWantsB = a.exchangeWantedNotes && (
-            b.title.toLowerCase().includes(a.exchangeWantedNotes.toLowerCase().slice(0, 8)) ||
-            (b.subject && a.exchangeWantedNotes.toLowerCase().includes(b.subject.toLowerCase()))
-          );
-          const bWantsA = b.exchangeWantedNotes && (
-            a.title.toLowerCase().includes(b.exchangeWantedNotes.toLowerCase().slice(0, 8)) ||
-            (a.subject && b.exchangeWantedNotes.toLowerCase().includes(a.subject.toLowerCase()))
-          );
-
-          if (aWantsB || bWantsA || a.institutionId === b.institutionId) {
-            pairs.push({
-              itemA: a,
-              itemB: b,
-              matchScore: (aWantsB && bWantsA) ? 98 : (aWantsB || bWantsA) ? 88 : 78,
-              reason: (aWantsB && bWantsA)
-                ? 'Mutual wishlist match: Both students want what the other has listed!'
-                : `Same campus (${a.institutionName.split(' ')[0]}) complementary coursework exchange.`,
-            });
-          }
-        }
-      }
-    }
-    return pairs.slice(0, 2);
-  }, [exchangeableProducts]);
+    const scopePool =
+      campusScope === 'my_campus' && selectedCampus
+        ? exchangeableProducts.filter((p) => p.institutionId === selectedCampus.id)
+        : exchangeableProducts;
+    return findTopSwapMatches(scopePool, 4);
+  }, [exchangeableProducts, campusScope, selectedCampus]);
 
   const handleProposeSwap = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,10 +160,29 @@ export default function ExchangeMarketplacePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {smartMatches.map((pair, idx) => (
               <div key={idx} className="p-4 bg-surface-secondary rounded-xl border border-border shadow-xs space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-border">
+                <div className="flex items-center justify-between text-xs pb-2 border-b border-border gap-2">
                   <span className="font-bold text-heading">{pair.reason}</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-soft text-primary border border-primary/25">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-soft text-primary border border-primary/25 shrink-0">
                     {pair.matchScore}% Match
+                  </span>
+                </div>
+
+                {/* Transparent Scoring Breakdown */}
+                <div className="flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
+                    Wanted: <strong className="text-heading">{pair.breakdown.wantedMatchScore}/40</strong>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
+                    Value Parity: <strong className="text-heading">{pair.breakdown.valueParityScore}/25</strong>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
+                    Category: <strong className="text-heading">{pair.breakdown.categoryScore}/15</strong>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
+                    Condition: <strong className="text-heading">{pair.breakdown.conditionScore}/10</strong>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted">
+                    Campus: <strong className="text-heading">{pair.breakdown.campusBonus}/10</strong>
                   </span>
                 </div>
 
@@ -265,28 +261,79 @@ export default function ExchangeMarketplacePage() {
                   </p>
                 )}
 
-                <div className="flex items-center justify-end space-x-2 pt-2">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   {ex.status === 'proposed' && (
-                    <button
-                      onClick={() => updateExchangeStatus(ex.id, 'accepted')}
-                      className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition shadow-xs"
-                    >
-                      Accept Barter
-                    </button>
+                    <>
+                      <button
+                        onClick={() => updateExchangeStatus(ex.id, 'cancelled')}
+                        className="px-3 py-2 border border-border text-muted hover:text-rose-600 hover:border-rose-200 font-semibold rounded-xl transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => updateExchangeStatus(ex.id, 'declined')}
+                        className="px-3 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold rounded-xl transition"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => updateExchangeStatus(ex.id, 'accepted')}
+                        className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition shadow-xs"
+                      >
+                        Accept Barter
+                      </button>
+                    </>
                   )}
                   {ex.status === 'accepted' && (
-                    <button
-                      onClick={() => updateExchangeStatus(ex.id, 'completed')}
-                      className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition flex items-center space-x-1 shadow-xs"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Confirm Completed Handover</span>
-                    </button>
+                    <>
+                      <button
+                        onClick={() => updateExchangeStatus(ex.id, 'cancelled')}
+                        className="px-3 py-2 border border-border text-muted hover:text-rose-600 font-semibold rounded-xl transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => updateExchangeStatus(ex.id, 'completed')}
+                        className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition flex items-center space-x-1 shadow-xs"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Confirm Completed Handover</span>
+                      </button>
+                    </>
                   )}
                   {ex.status === 'completed' && (
-                    <span className="text-primary font-bold text-xs flex items-center">
-                      <CheckCircle2 className="w-4 h-4 mr-1 text-primary" />
-                      Completed & Recorded in Environmental Ledger
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
+                      <span className="text-primary font-bold text-xs flex items-center">
+                        <CheckCircle2 className="w-4 h-4 mr-1 text-primary" />
+                        Completed & Recorded in Environmental Ledger
+                      </span>
+                      <div className="flex items-center gap-1" aria-label="Rate this exchange">
+                        <span className="text-[11px] text-muted mr-1">
+                          {ex.rating ? 'Your Rating:' : 'Rate Swap:'}
+                        </span>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => rateExchange(ex.id, star)}
+                            aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                            className="p-0.5 hover:scale-110 transition"
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                (ex.rating || 0) >= star
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-300'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {(ex.status === 'cancelled' || ex.status === 'declined') && (
+                    <span className="text-xs font-semibold text-muted">
+                      Exchange {ex.status}
                     </span>
                   )}
                 </div>

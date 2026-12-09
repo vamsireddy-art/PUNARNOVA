@@ -2,16 +2,16 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { 
-  Leaf, 
-  Repeat, 
-  DollarSign, 
-  Users, 
-  Sparkles, 
-  Info, 
-  BookOpen, 
-  ArrowRight, 
-  TrendingUp, 
+import {
+  Leaf,
+  Repeat,
+  DollarSign,
+  Users,
+  Sparkles,
+  Info,
+  BookOpen,
+  ArrowRight,
+  TrendingUp,
   Droplet,
   Award,
   ShieldCheck,
@@ -23,6 +23,7 @@ import { useAppStore } from '@/lib/store';
 
 export default function SustainabilityDashboardPage() {
   const { environmentalStats, allInstitutions, orders, exchanges, currentUser } = useAppStore();
+  const [copiedSummary, setCopiedSummary] = React.useState(false);
 
   // Documented real calculation metrics (Zero fabricated statistics)
   const {
@@ -170,15 +171,14 @@ export default function SustainabilityDashboardPage() {
             {campusRankings.map((entry, idx) => (
               <div key={entry.institution.id} className="py-3.5 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <span className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs ${
-                    idx === 0
-                      ? 'bg-amber-100 text-amber-800'
-                      : idx === 1
+                  <span className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs ${idx === 0
+                    ? 'bg-amber-100 text-amber-800'
+                    : idx === 1
                       ? 'bg-slate-200 text-body'
                       : idx === 2
-                      ? 'bg-amber-800/10 text-amber-900'
-                      : 'bg-surface-secondary text-muted'
-                  }`}>
+                        ? 'bg-amber-800/10 text-amber-900'
+                        : 'bg-surface-secondary text-muted'
+                    }`}>
                     #{idx + 1}
                   </span>
                   <div>
@@ -217,21 +217,18 @@ export default function SustainabilityDashboardPage() {
             return (
               <div
                 key={b.id}
-                className={`p-5 rounded-2xl border transition space-y-3 ${
-                  b.unlocked
-                    ? 'bg-primary-soft border-primary/25 text-heading'
-                    : 'bg-surface-secondary border-border opacity-60'
-                }`}
+                className={`p-5 rounded-2xl border transition space-y-3 ${b.unlocked
+                  ? 'bg-primary-soft border-primary/25 text-heading'
+                  : 'bg-surface-secondary border-border opacity-60'
+                  }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    b.unlocked ? 'bg-primary text-primary-foreground shadow-soft font-bold' : 'bg-slate-200 text-muted'
-                  }`}>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${b.unlocked ? 'bg-primary text-primary-foreground shadow-soft font-bold' : 'bg-slate-200 text-muted'
+                    }`}>
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                    b.unlocked ? 'bg-[#D1FAE5] text-primary' : 'bg-slate-200 text-muted'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${b.unlocked ? 'bg-[#D1FAE5] text-primary' : 'bg-slate-200 text-muted'
+                    }`}>
                     {b.tier}
                   </span>
                 </div>
@@ -279,11 +276,30 @@ export default function SustainabilityDashboardPage() {
           </div>
         </div>
 
-        <div className="p-4 bg-primary-soft border border-primary/25 rounded-2xl text-primary text-[11px] flex items-start space-x-2 font-medium">
-          <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-          <span>
-            <strong>Commitment to Integrity:</strong> PunarNova never displays fabricated metrics. Carbon savings, money saved, and product reuse tallies increase exclusively as verified orders and exchanges reach completion.
-          </span>
+        <div className="p-4 bg-primary-soft border border-primary/25 rounded-2xl text-primary text-[11px] flex flex-wrap items-center justify-between gap-3 font-medium">
+          <div className="flex items-start space-x-2 flex-1 min-w-[240px]">
+            <ShieldCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+            <span>
+              <strong>Commitment to Integrity:</strong> PunarNova never displays fabricated metrics. Carbon savings, money saved, and product reuse tallies increase exclusively as verified orders and exchanges reach completion.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const summary =
+                verifiedTransactionsCount === 0
+                  ? 'PunarNova Campus Impact: No completed handovers yet.'
+                  : `PunarNova Campus Impact Summary — ${totalItemsReused} items reused, ₹${totalMoneySavedInr.toLocaleString('en-IN')} saved, ${totalCo2AvoidedKg.toFixed(1)} kg CO₂ avoided (${verifiedTransactionsCount} completed handovers).`;
+              if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                navigator.clipboard.writeText(summary);
+                setCopiedSummary(true);
+                setTimeout(() => setCopiedSummary(false), 2500);
+              }
+            }}
+            className="px-3.5 py-2 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-[11px] font-bold transition shrink-0"
+          >
+            {copiedSummary ? 'Copied Impact Summary!' : 'Copy Shareable Impact Summary'}
+          </button>
         </div>
       </div>
     </div>

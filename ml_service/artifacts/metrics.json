@@ -1,7 +1,7 @@
 {
   "model_version": "pn-pricing-ensemble-v2.5",
   "dataset_origin": "synthetic_campus_benchmark_v1",
-  "trained_at": "2026-12-09T09:14:00.882961+00:00",
+  "trained_at": "2026-12-11T17:38:37.684960+00:00",
   "train_samples": 1920,
   "test_samples": 480,
   "ensemble_weights": {

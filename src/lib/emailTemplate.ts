@@ -16,7 +16,7 @@ export function generateOtpEmailHtml(otp: string, expiryMinutes: number = 5): st
     .header p { margin: 6px 0 0; font-size: 13px; color: #DCFCE7; }
     .content { padding: 32px 24px; }
     .otp-box { text-align: center; margin: 28px 0; background: #F5F5EB; padding: 20px; border-radius: 12px; border: 1px dashed #A7C4A0; }
-    .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #e9f0ebff; font-family: monospace; }
+    .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #166534; font-family: monospace; }
     .warning { font-size: 12px; color: #6B7280; line-height: 1.5; margin-top: 20px; border-top: 1px solid #E5E7EB; padding-top: 16px; }
     .footer { text-align: center; font-size: 11px; color: #6B7280; padding: 16px 24px; background: #F5F5EB; border-top: 1px solid #E5E7EB; }
   </style>

@@ -17,7 +17,6 @@ import {
   X
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
-import { authenticateUser, resetAccountPassword } from '@/lib/auth';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export default function SignInPage() {
@@ -80,36 +79,30 @@ export default function SignInPage() {
     setErrorMessage('');
     setIsSubmitting(true);
 
-    let user = authenticateUser(identifier, password);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
+      });
+      const data = await res.json();
 
-    // Cross-device password reset sync: if user reset password on another browser/device,
-    // verify against the server reset store and sync into this browser's account store.
-    if (!user && identifier.includes('@')) {
-      try {
-        const res = await fetch('/api/auth/verify-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: identifier.trim(), password }),
-        });
-        const data = await res.json();
-        if (res.ok && data.valid) {
-          resetAccountPassword(identifier.trim(), password);
-          user = authenticateUser(identifier, password);
-        }
-      } catch {
-        // fallback to normal invalid credentials message
+      if (!res.ok || !data.success || !data.user) {
+        setErrorMessage(
+          data.error ||
+            'Invalid username/email or password. Only registered users who have created an account can sign in.'
+        );
+        setIsSubmitting(false);
+        return;
       }
-    }
 
-    if (!user) {
-      setErrorMessage('Invalid username/email or password. Only registered users who have created an account can sign in.');
+      setCurrentUser(data.user);
       setIsSubmitting(false);
-      return;
+      router.push('/');
+    } catch {
+      setErrorMessage('Network error while verifying credentials. Please try again.');
+      setIsSubmitting(false);
     }
-
-    setCurrentUser(user);
-    setIsSubmitting(false);
-    router.push('/');
   };
 
   return (

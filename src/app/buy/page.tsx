@@ -136,6 +136,7 @@ function BuyMarketplaceContent() {
   const filteredProducts = useMemo(() => {
     return products
       .filter((p) => {
+        if (p.status !== 'available') return false;
         if (searchQuery.trim()) {
           const query = searchQuery.toLowerCase().trim();
           const matches =

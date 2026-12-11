@@ -70,10 +70,10 @@ export default function MyOrdersPage() {
     return true;
   });
 
-  const handleAdminStatusChange = (orderId: string, newStatus: OrderStatus) => {
+  const handleAdminStatusChange = async (orderId: string, newStatus: OrderStatus) => {
     setStatusUpdatingId(orderId);
     const target = orders.find((o) => o.id === orderId);
-    updateOrderStatus(orderId, newStatus);
+    await updateOrderStatus(orderId, newStatus);
     if (newStatus === 'confirmed' && target) {
       setStatusFeedback(
         `Order #${target.orderNumber} is confirmed! Scooter rider dispatched and confirmation email sent to buyer.`
@@ -360,6 +360,17 @@ export default function MyOrdersPage() {
                 </div>
 
                 <div className="flex items-center space-x-2">
+                  {!isAdmin && (
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                        order.sellerId === currentUser.id
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-surface text-muted border-border'
+                      }`}
+                    >
+                      {order.sellerId === currentUser.id ? 'Incoming Sale' : 'Your Purchase'}
+                    </span>
+                  )}
                   {getStatusBadge(order.orderStatus)}
                 </div>
               </div>
@@ -579,12 +590,14 @@ export default function MyOrdersPage() {
                 })()}
               </div>
 
-              {/* ADMIN ACTION CONTROLS (Only visible to Admin) */}
-              {isAdmin && (
+              {/* ADMIN & SELLER ACTION CONTROLS */}
+              {(isAdmin || order.sellerId === currentUser.id) && (
                 <div className="p-4 sm:p-5 bg-purple-50/70 border-t border-purple-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center space-x-2">
                     <ShieldCheck className="w-4 h-4 text-purple-700" />
-                    <span className="font-bold text-purple-900">Admin Action Center:</span>
+                    <span className="font-bold text-purple-900">
+                      {isAdmin ? 'Admin Action Center:' : 'Seller Handover Controls:'}
+                    </span>
                     <span className="text-body">Current Status: <strong className="uppercase">{order.orderStatus}</strong></span>
                   </div>
 

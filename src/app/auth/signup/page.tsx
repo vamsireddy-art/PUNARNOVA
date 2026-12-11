@@ -18,9 +18,8 @@ import {
   Sparkles,
   ArrowRight
 } from 'lucide-react';
-import { InstitutionType, User } from '@/types';
+import { InstitutionType } from '@/types';
 import { useAppStore } from '@/lib/store';
-import { registerAccount } from '@/lib/auth';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Modal } from '@/components/ui/modal';
 
@@ -216,32 +215,30 @@ export default function SignUpPage() {
         }
       }
 
-      // 2. Register account persistently in shared localStorage
-      const newUser: User = {
-        id: `user-${Date.now()}`,
-        email: formData.email.trim().toLowerCase(),
-        mobileNumber: formData.mobileNumber.trim(),
-        fullName: formData.fullName.trim(),
-        role: 'student',
-        isMobileVerified: true,
-        isEmailVerified: true,
-        verificationStatus: 'not_verified',
-        institutionId: targetInstitutionId,
-        institutionName: targetInstitutionName,
-        institutionType: formData.institutionType,
-        salesCount: 0,
-        purchasesCount: 0,
-        carbonSavedKg: 0,
-        moneySavedInr: 0,
-        policyAcceptedVersion: '2026-12-v1',
-        policyAcceptedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-
-      registerAccount(newUser, formData.password);
+      // 2. Register account persistently in shared database
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+          fullName: formData.fullName.trim(),
+          mobileNumber: formData.mobileNumber.trim(),
+          institutionId: targetInstitutionId,
+          institutionName: targetInstitutionName,
+          institutionType: formData.institutionType,
+          policyAcceptedVersion: '2026-12-v1',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.user) {
+        setErrorMessage(data.error || 'Could not complete registration.');
+        setIsSubmitting(false);
+        return;
+      }
 
       // 3. Set user in app state
-      setCurrentUser(newUser);
+      setCurrentUser(data.user);
 
       // Redirect to verification center to submit ID card for full seller privileges
       router.push('/verification');

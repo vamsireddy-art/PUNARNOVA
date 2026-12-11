@@ -59,3 +59,5 @@ next-env.d.ts
 
 # PunarNova local store
 .otp_store.json
+.password_reset_store.json
+data/

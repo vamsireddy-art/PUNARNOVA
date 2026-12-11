@@ -1,4 +1,5 @@
 import { User } from '@/types';
+import { MOCK_USERS } from './mock-data';
 
 export interface StoredAccount {
   user: User;
@@ -31,32 +32,50 @@ export const DEFAULT_ADMIN: StoredAccount = {
   password: 'Admin@PunarNova2026',
 };
 
+const SEED_STUDENT_PASSWORDS: Record<string, string> = {
+  'karri.student@aditya.ac.in': 'Student@2026',
+  'ananya.verma@iitb.ac.in': 'Student@2026',
+};
+
+export const SEED_TEST_ACCOUNTS: StoredAccount[] = [
+  DEFAULT_ADMIN,
+  ...MOCK_USERS.filter((u) => SEED_STUDENT_PASSWORDS[u.email.toLowerCase()]).map((u) => ({
+    user: u,
+    password: SEED_STUDENT_PASSWORDS[u.email.toLowerCase()],
+  })),
+];
+
 /**
  * Get all registered accounts from local storage.
- * Always includes the built-in Admin.
+ * Always includes the built-in Admin and default seeded test student accounts.
  */
 export function getRegisteredAccounts(): StoredAccount[] {
-  if (typeof window === 'undefined') return [DEFAULT_ADMIN];
+  if (typeof window === 'undefined') return [...SEED_TEST_ACCOUNTS];
 
   try {
     const raw = localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
     if (!raw) {
-      const initial = [DEFAULT_ADMIN];
+      const initial = [...SEED_TEST_ACCOUNTS];
       localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(initial));
       return initial;
     }
     const accounts: StoredAccount[] = JSON.parse(raw);
-    // Ensure admin is always present
-    const hasAdmin = accounts.some(
-      (a) => a.user.email.toLowerCase() === DEFAULT_ADMIN.user.email.toLowerCase()
-    );
-    if (!hasAdmin) {
-      accounts.push(DEFAULT_ADMIN);
+    let updated = false;
+    for (const seedAcc of SEED_TEST_ACCOUNTS) {
+      const exists = accounts.some(
+        (a) => a.user.email.toLowerCase() === seedAcc.user.email.toLowerCase()
+      );
+      if (!exists) {
+        accounts.push(seedAcc);
+        updated = true;
+      }
+    }
+    if (updated) {
       localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(accounts));
     }
     return accounts;
   } catch {
-    return [DEFAULT_ADMIN];
+    return [...SEED_TEST_ACCOUNTS];
   }
 }
 

@@ -158,7 +158,7 @@ export function BookScannerModal({ isOpen, onClose, onApply }: BookScannerModalP
           <button
             type="submit"
             disabled={isScanning || !manualIsbn.trim()}
-            className="px-4 py-2.5 bg-surface hover:bg-surface-secondary text-white rounded-xl text-xs font-bold disabled:opacity-50 transition"
+            className="px-4 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold disabled:opacity-50 transition"
           >
             Lookup
           </button>

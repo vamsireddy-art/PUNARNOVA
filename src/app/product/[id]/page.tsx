@@ -15,6 +15,7 @@ import {
   Repeat,
   AlertTriangle,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ProductCard } from '@/components/product-card';
@@ -36,8 +37,9 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const productId = params?.id as string;
 
-  const { products, addToCart, wishlist, toggleWishlist, allInstitutions } = useAppStore();
+  const { products, currentUser, addToCart, delistProduct, wishlist, toggleWishlist, allInstitutions } = useAppStore();
   const product = products.find((p) => p.id === productId);
+  const isOwner = Boolean(currentUser && product && currentUser.id === product.sellerId);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -311,50 +313,72 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-1">
-            <Button
-              size="lg"
-              className="flex-1"
-              onClick={handleBuyNow}
-              disabled={product.status === 'sold'}
-            >
-              <span>Instant Checkout</span>
-            </Button>
+          {isOwner ? (
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <Button
+                variant="danger"
+                size="lg"
+                className="flex-1"
+                disabled={product.status === 'delisted'}
+                onClick={async () => {
+                  if (confirm(`Are you sure you want to delete "${product.title}"?`)) {
+                    const ok = await delistProduct(product.id);
+                    if (ok) {
+                      router.push('/listings');
+                    }
+                  }
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{product.status === 'delisted' ? 'Listing Removed' : 'Delete Listing'}</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <Button
+                size="lg"
+                className="flex-1"
+                onClick={handleBuyNow}
+                disabled={product.status === 'sold'}
+              >
+                <span>Instant Checkout</span>
+              </Button>
 
-            <Button
-              variant="outline"
-              size="lg"
-              className="flex-1"
-              onClick={handleAddToCart}
-              disabled={product.status === 'sold'}
-            >
-              {addedAnimation ? (
-                <>
-                  <Check className="w-4 h-4 text-success" />
-                  <span>Added to Cart</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Add to Cart</span>
-                </>
-              )}
-            </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-1"
+                onClick={handleAddToCart}
+                disabled={product.status === 'sold'}
+              >
+                {addedAnimation ? (
+                  <>
+                    <Check className="w-4 h-4 text-success" />
+                    <span>Added to Cart</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Add to Cart</span>
+                  </>
+                )}
+              </Button>
 
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => toggleWishlist(product.id)}
-              aria-label="Toggle wishlist"
-            >
-              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-error text-error' : ''}`} />
-            </Button>
-          </div>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => toggleWishlist(product.id)}
+                aria-label="Toggle wishlist"
+              >
+                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-error text-error' : ''}`} />
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Related Products */}
-      {similarProducts.length > 0 && (
+      {/* Related Products (hidden for seller's own listing) */}
+      {!isOwner && similarProducts.length > 0 && (
         <section className="pt-8 border-t border-border space-y-5">
           <h2 className="text-xl sm:text-2xl font-semibold font-heading text-heading">
             Related Products

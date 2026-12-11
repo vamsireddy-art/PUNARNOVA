@@ -196,7 +196,7 @@ export default function CheckoutPage() {
         addressData.pincode.trim(),
       ].filter(Boolean).join(', ');
 
-      const order = createOrder({
+      const order = await createOrder({
         buyerId: currentUser?.id || 'guest',
         buyerName: currentUser?.fullName || addressData.fullName,
         buyerEmail: currentUser?.email,
@@ -219,9 +219,13 @@ export default function CheckoutPage() {
         deliveryAddress: `${fullAddress} (Contact: ${addressData.phoneNumber})`,
       });
 
-      setConfirmedOrder(order);
-    } catch {
-      setErrorMessage('Network error while validating order availability. Please try again.');
+      if (order) {
+        setConfirmedOrder(order);
+      }
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || 'Network error while validating order availability. Please try again.'
+      );
     } finally {
       setIsProcessing(false);
     }

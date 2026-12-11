@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import {
   User,
   Product,
@@ -15,64 +15,79 @@ import {
   Institution,
   ProductReport,
   EnvironmentalStats,
-  AchievementBadge
 } from '@/types';
-import { getRegisteredAccounts, updateRegisteredAccountVerification } from './auth';
-import { MOCK_USERS, MOCK_PRODUCTS, MOCK_INSTITUTIONS, MOCK_CATEGORIES } from './mock-data';
+import { MOCK_INSTITUTIONS } from './mock-data';
 
 const STORAGE_KEYS = {
-  USER: 'reuse_campus_current_user',
   CAMPUS: 'reuse_campus_selected_campus',
-  PRODUCTS: 'reuse_campus_products',
   CART: 'reuse_campus_cart',
-  WISHLIST: 'reuse_campus_wishlist',
-  ORDERS: 'reuse_campus_orders',
-  VERIFICATIONS: 'reuse_campus_verifications',
-  EXCHANGES: 'reuse_campus_exchanges',
-  CONVERSATIONS: 'reuse_campus_conversations',
-  NOTIFICATIONS: 'reuse_campus_notifications',
-  CUSTOM_INSTITUTIONS: 'reuse_campus_custom_institutions',
-  PRODUCT_REPORTS: 'reuse_campus_product_reports',
+  GUEST_WISHLIST: 'reuse_campus_wishlist',
 };
 
-// Initial verification requests for admin review
-const INITIAL_VERIFICATIONS: VerificationRequest[] = [
-  {
-    id: 'verif-1',
-    userId: 'user-2',
-    userName: 'Priya Sharma',
-    userEmail: 'priya.sharma@du.ac.in',
-    institutionId: 'inst-3',
-    institutionName: 'University of Delhi (North Campus)',
-    documentType: 'student_id_card',
-    documentUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80',
-    verifiedLegalName: 'Priya Sharma',
-    nameMatchScore: 96.0,
-    status: 'verified',
-    submittedAt: '2026-11-18T14:20:00Z',
-    reviewedAt: '2026-11-18T15:00:00Z',
-  },
-  {
-    id: 'verif-2',
-    userId: 'user-3',
-    userName: 'Rohan Deshmukh',
-    userEmail: 'rohan.deshmukh@iitb.ac.in',
-    institutionId: 'inst-1',
-    institutionName: 'Indian Institute of Technology (IIT) Bombay',
-    documentType: 'student_id_card',
-    documentUrl: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=600&auto=format&fit=crop&q=80',
-    verifiedLegalName: 'Rohan Deshmukh',
-    nameMatchScore: 98.0,
-    status: 'verified',
-    submittedAt: '2026-11-19T09:10:00Z',
-    reviewedAt: '2026-11-19T10:00:00Z',
-  }
-];
+interface AppStoreContextValue {
+  isInitialized: boolean;
+  currentUser: User | null;
+  setCurrentUser: (user: User | null) => void;
+  logout: () => Promise<void>;
+  refreshStore: () => Promise<void>;
+  switchDemoUser: (_role: 'verified_student' | 'unverified_student' | 'admin') => void;
+  selectedCampus: Institution | null;
+  setSelectedCampus: (campus: Institution | null) => void;
+  allInstitutions: Institution[];
+  customInstitutions: Institution[];
+  addCustomInstitution: (
+    name: string,
+    type: 'School' | 'College' | 'University',
+    city?: string,
+    state?: string
+  ) => Institution;
+  products: Product[];
+  addProduct: (newProduct: Product) => Promise<Product | null>;
+  delistProduct: (productId: string) => Promise<boolean>;
+  cart: CartItem[];
+  addToCart: (product: Product, quantity?: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateCartQuantity: (productId: string, quantity: number) => void;
+  clearCart: () => void;
+  wishlist: string[];
+  toggleWishlist: (productId: string) => Promise<void>;
+  orders: Order[];
+  createOrder: (
+    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>
+  ) => Promise<Order | null>;
+  updateOrderStatus: (orderId: string, status: OrderStatus, notes?: string) => Promise<void>;
+  exchanges: ProductExchange[];
+  proposeExchange: (
+    exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>
+  ) => Promise<ProductExchange | null>;
+  updateExchangeStatus: (
+    exchangeId: string,
+    status: ProductExchange['status']
+  ) => Promise<void>;
+  rateExchange: (exchangeId: string, rating: number, ratingComment?: string) => Promise<void>;
+  productReports: ProductReport[];
+  reportProduct: (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => Promise<void>;
+  reviewProductReport: (reportId: string, action: 'dismiss' | 'delist') => Promise<void>;
+  blockUser: (userIdToBlock: string) => Promise<void>;
+  unblockUser: (userIdToUnblock: string) => Promise<void>;
+  environmentalStats: EnvironmentalStats;
+  verifications: VerificationRequest[];
+  submitVerification: (
+    req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>
+  ) => Promise<void>;
+  reviewVerification: (verifId: string, approve: boolean, reason?: string) => Promise<void>;
+  conversations: Conversation[];
+  notifications: NotificationItem[];
+  addNotification: (item: NotificationItem) => void;
+  markNotificationsAsRead: () => Promise<void>;
+}
 
-export function useAppStore() {
+const AppStoreContext = createContext<AppStoreContextValue | null>(null);
+
+export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(MOCK_INSTITUTIONS[0]);
-  const [customInstitutions, setCustomInstitutionsState] = useState<Institution[]>([]);
+  const [allInstitutions, setAllInstitutions] = useState<Institution[]>(MOCK_INSTITUTIONS);
   const [products, setProductsState] = useState<Product[]>([]);
   const [cart, setCartState] = useState<CartItem[]>([]);
   const [wishlist, setWishlistState] = useState<string[]>([]);
@@ -82,101 +97,95 @@ export function useAppStore() {
   const [conversations, setConversationsState] = useState<Conversation[]>([]);
   const [notifications, setNotificationsState] = useState<NotificationItem[]>([]);
   const [productReports, setProductReportsState] = useState<ProductReport[]>([]);
+  const [completedOrdersForStats, setCompletedOrdersForStats] = useState<Order[]>([]);
+  const [completedExchangesForStats, setCompletedExchangesForStats] = useState<ProductExchange[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Load from localStorage on client mount
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
+  const refreshStore = useCallback(async () => {
     try {
-      const savedVerifications = localStorage.getItem(STORAGE_KEYS.VERIFICATIONS);
-      const parsedVerifs: VerificationRequest[] = savedVerifications ? JSON.parse(savedVerifications) : INITIAL_VERIFICATIONS;
-      setVerificationsState(parsedVerifs);
+      const res = await fetch('/api/bootstrap', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.success) return;
 
-      const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
-      if (savedUser) {
-        let parsedUser: User = JSON.parse(savedUser);
-        // Automatically reconcile verification status: if verified submission exists, mark as verified
-        const hasApproved = parsedVerifs.some(
-          (v) =>
-            (v.userId === parsedUser.id || (parsedUser.email && v.userEmail?.toLowerCase() === parsedUser.email.toLowerCase())) &&
-            v.status === 'verified'
-        );
-        if (hasApproved && parsedUser.verificationStatus !== 'verified') {
-          parsedUser = {
-            ...parsedUser,
-            verificationStatus: 'verified',
-            isEmailVerified: true,
-            isMobileVerified: true,
-          };
-          localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(parsedUser));
-          updateRegisteredAccountVerification(parsedUser.id, parsedUser.email, 'verified');
-        }
-        setCurrentUserState(parsedUser);
+      setCurrentUserState(data.currentUser || null);
+      if (Array.isArray(data.institutions) && data.institutions.length > 0) {
+        setAllInstitutions(data.institutions);
       }
-
-      const savedCampus = localStorage.getItem(STORAGE_KEYS.CAMPUS);
-      if (savedCampus) setSelectedCampusState(JSON.parse(savedCampus));
-
-      const savedCustomInstitutions = localStorage.getItem(STORAGE_KEYS.CUSTOM_INSTITUTIONS);
-      if (savedCustomInstitutions) setCustomInstitutionsState(JSON.parse(savedCustomInstitutions));
-
-      const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-      if (savedProducts) {
-        setProductsState(JSON.parse(savedProducts));
-      } else {
-        setProductsState(MOCK_PRODUCTS);
-        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(MOCK_PRODUCTS));
+      if (Array.isArray(data.products)) setProductsState(data.products);
+      if (Array.isArray(data.orders)) setOrdersState(data.orders);
+      if (Array.isArray(data.verifications)) setVerificationsState(data.verifications);
+      if (Array.isArray(data.exchanges)) setExchangesState(data.exchanges);
+      if (Array.isArray(data.productReports)) setProductReportsState(data.productReports);
+      if (Array.isArray(data.notifications)) setNotificationsState(data.notifications);
+      if (Array.isArray(data.conversations)) setConversationsState(data.conversations);
+      if (Array.isArray(data.completedOrdersForStats)) {
+        setCompletedOrdersForStats(data.completedOrdersForStats);
       }
-
-      const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
-      if (savedCart) setCartState(JSON.parse(savedCart));
-
-      const savedWishlist = localStorage.getItem(STORAGE_KEYS.WISHLIST);
-      if (savedWishlist) setWishlistState(JSON.parse(savedWishlist));
-
-      const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
-      if (savedOrders) setOrdersState(JSON.parse(savedOrders));
-
-      const savedExchanges = localStorage.getItem(STORAGE_KEYS.EXCHANGES);
-      if (savedExchanges) setExchangesState(JSON.parse(savedExchanges));
-
-      const savedConversations = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-      if (savedConversations) setConversationsState(JSON.parse(savedConversations));
-
-      const savedNotifications = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
-      if (savedNotifications) setNotificationsState(JSON.parse(savedNotifications));
-
-      const savedReports = localStorage.getItem(STORAGE_KEYS.PRODUCT_REPORTS);
-      if (savedReports) setProductReportsState(JSON.parse(savedReports));
-    } catch (e) {
-      console.error('Error loading persisted store:', e);
+      if (Array.isArray(data.completedExchangesForStats)) {
+        setCompletedExchangesForStats(data.completedExchangesForStats);
+      }
+      if (data.currentUser && Array.isArray(data.wishlist)) {
+        setWishlistState(data.wishlist);
+      }
+    } catch (err) {
+      console.error('Error syncing database store:', err);
     } finally {
       setIsInitialized(true);
     }
   }, []);
 
-  // Update Current User
-  const setCurrentUser = (user: User | null) => {
-    setCurrentUserState(user);
-    if (typeof window !== 'undefined') {
-      if (user) {
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.USER);
-      }
+  // Load client preferences + bootstrap from database API
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedCampus = localStorage.getItem(STORAGE_KEYS.CAMPUS);
+      if (savedCampus) setSelectedCampusState(JSON.parse(savedCampus));
+
+      const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
+      if (savedCart) setCartState(JSON.parse(savedCart));
+
+      const savedGuestWishlist = localStorage.getItem(STORAGE_KEYS.GUEST_WISHLIST);
+      if (savedGuestWishlist) setWishlistState(JSON.parse(savedGuestWishlist));
+    } catch {
+      // ignore storage errors
     }
-  };
 
-  // Sign out user
-  const logout = () => {
-    setCurrentUser(null);
-  };
+    refreshStore();
 
-  // Deprecated demo switcher kept for clean signature compatibility
-  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => { };
+    const handleFocus = () => {
+      refreshStore();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [refreshStore]);
 
-  // Select Campus
+  const setCurrentUser = useCallback(
+    (user: User | null) => {
+      setCurrentUserState(user);
+      refreshStore();
+    },
+    [refreshStore]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setCurrentUserState(null);
+    setOrdersState([]);
+    setVerificationsState([]);
+    setExchangesState([]);
+    setNotificationsState([]);
+    setProductReportsState([]);
+    setConversationsState([]);
+    await refreshStore();
+  }, [refreshStore]);
+
+  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => {};
+
   const setSelectedCampus = (campus: Institution | null) => {
     setSelectedCampusState(campus);
     if (typeof window !== 'undefined') {
@@ -185,16 +194,27 @@ export function useAppStore() {
     }
   };
 
-  // All institutions = built-in + user-added
-  const allInstitutions: Institution[] = [...MOCK_INSTITUTIONS, ...customInstitutions];
+  const customInstitutions = useMemo(
+    () => allInstitutions.filter((i) => !i.isVerified),
+    [allInstitutions]
+  );
 
-  // Add custom campus
-  const addCustomInstitution = (name: string, type: 'School' | 'College' | 'University', city?: string, state?: string): Institution => {
-    const newInst: Institution = {
+  const addCustomInstitution = (
+    name: string,
+    type: 'School' | 'College' | 'University',
+    city?: string,
+    state?: string
+  ): Institution => {
+    const optimistic: Institution = {
       id: `custom-inst-${Date.now()}`,
       name: name.trim(),
       type,
-      code: name.trim().split(/\s+/).map(w => w[0]?.toUpperCase() || '').join('').slice(0, 6),
+      code: name
+        .trim()
+        .split(/\s+/)
+        .map((w) => w[0]?.toUpperCase() || '')
+        .join('')
+        .slice(0, 6),
       emailDomain: '',
       city: city?.trim() || '',
       state: state?.trim() || '',
@@ -202,38 +222,65 @@ export function useAppStore() {
       distanceKm: 0,
       isVerified: false,
       safeHandoverSpots: [
-        { id: `spot-${Date.now()}-1`, name: 'Main Campus Gate Security Office', landmark: 'Visitor Desk', timing: '9:00 AM - 6:00 PM', isOfficialCampusPoint: true },
-        { id: `spot-${Date.now()}-2`, name: 'Central Campus Library', landmark: 'Main Entrance Foyer', timing: '9:00 AM - 8:00 PM', isOfficialCampusPoint: true },
+        {
+          id: `spot-${Date.now()}-1`,
+          name: 'Main Campus Gate Security Office',
+          landmark: 'Visitor Desk',
+          timing: '9:00 AM - 6:00 PM',
+          isOfficialCampusPoint: true,
+        },
+        {
+          id: `spot-${Date.now()}-2`,
+          name: 'Central Campus Library',
+          landmark: 'Main Entrance Foyer',
+          timing: '9:00 AM - 8:00 PM',
+          isOfficialCampusPoint: true,
+        },
       ],
     };
-    const updated = [...customInstitutions, newInst];
-    setCustomInstitutionsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_INSTITUTIONS, JSON.stringify(updated));
-    }
-    return newInst;
+
+    setAllInstitutions((prev) => [...prev, optimistic]);
+    fetch('/api/institutions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, type, city, state }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && data.institution) {
+          refreshStore();
+        }
+      })
+      .catch(() => {});
+
+    return optimistic;
   };
 
-  // Add Product (Sell flow)
-  const addProduct = (newProduct: Product) => {
-    const updated = [newProduct, ...products];
-    setProductsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(updated));
-    }
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Listing Published Successfully!',
-      message: `"${newProduct.title}" is now active in ${newProduct.institutionName}.`,
-      type: 'system',
-      linkUrl: `/product/${newProduct.id}`,
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  const addProduct = async (newProduct: Product): Promise<Product | null> => {
+    const res = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newProduct),
     });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.product) {
+      throw new Error(data.error || 'Failed to publish listing.');
+    }
+    await refreshStore();
+    return data.product as Product;
   };
 
-  // Add to Cart (enforces available stock limit, default 1 for second-hand items)
+  const delistProduct = async (productId: string): Promise<boolean> => {
+    const res = await fetch('/api/products', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId, status: 'delisted' }),
+    });
+    if (!res.ok) return false;
+    await refreshStore();
+    return true;
+  };
+
   const addToCart = (product: Product, quantity = 1) => {
     const maxStock = product.status === 'available' ? Math.max(1, product.stock ?? 1) : 0;
     if (maxStock <= 0) return;
@@ -255,7 +302,6 @@ export function useAppStore() {
     }
   };
 
-  // Remove from Cart
   const removeFromCart = (productId: string) => {
     const updated = cart.filter((item) => item.product.id !== productId);
     setCartState(updated);
@@ -264,7 +310,6 @@ export function useAppStore() {
     }
   };
 
-  // Update Cart Quantity (clamped to declared available stock)
   const updateCartQuantity = (productId: string, quantity: number) => {
     if (quantity <= 0) {
       removeFromCart(productId);
@@ -281,7 +326,6 @@ export function useAppStore() {
     }
   };
 
-  // Clear Cart
   const clearCart = () => {
     setCartState([]);
     if (typeof window !== 'undefined') {
@@ -289,251 +333,161 @@ export function useAppStore() {
     }
   };
 
-  // Toggle Wishlist
-  const toggleWishlist = (productId: string) => {
-    let updated: string[];
-    if (wishlist.includes(productId)) {
-      updated = wishlist.filter((id) => id !== productId);
-    } else {
-      updated = [...wishlist, productId];
+  const toggleWishlist = async (productId: string) => {
+    if (currentUser) {
+      const res = await fetch('/api/wishlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.wishlist)) {
+          setWishlistState(data.wishlist);
+        }
+        await refreshStore();
+        return;
+      }
     }
+
+    const updated = wishlist.includes(productId)
+      ? wishlist.filter((id) => id !== productId)
+      : [...wishlist, productId];
     setWishlistState(updated);
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(updated));
+      localStorage.setItem(STORAGE_KEYS.GUEST_WISHLIST, JSON.stringify(updated));
     }
   };
 
-  // Create Order (Checkout)
-  const createOrder = (orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>): Order => {
-    const newOrder: Order = {
-      ...orderData,
-      id: `order-${Date.now()}`,
-      orderNumber: `PN-${Math.floor(100000 + Math.random() * 900000)}`,
-      createdAt: new Date().toISOString(),
-      pickupCode: `${Math.floor(1000 + Math.random() * 9000)}`,
-    };
-    const updatedOrders = [newOrder, ...orders];
-    setOrdersState(updatedOrders);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updatedOrders));
-    }
+  const createOrder = async (
+    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>
+  ): Promise<Order | null> => {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        buyerName: orderData.buyerName,
+        items: orderData.items.map((i) => ({
+          productId: i.product.id,
+          quantity: i.quantity,
+        })),
+        paymentMethod: orderData.paymentMethod,
+        paymentStatus: orderData.paymentStatus,
+        fulfillmentType: orderData.fulfillmentType,
+        deliveryAddress: orderData.deliveryAddress,
+        handoverSpot: orderData.handoverSpot,
+      }),
+    });
 
-    // Mark purchased items as reserved/sold
-    const purchasedIds = orderData.items.map((i) => i.product.id);
-    const updatedProducts = products.map((p) =>
-      purchasedIds.includes(p.id) ? { ...p, status: 'sold' as const } : p
-    );
-    setProductsState(updatedProducts);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(updatedProducts));
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.primaryOrder) {
+      throw new Error(data.error || 'Could not place order.');
     }
 
     clearCart();
+    await refreshStore();
+    return data.primaryOrder as Order;
+  };
 
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Order Confirmed!',
-      message: `Order #${newOrder.orderNumber} placed. Campus Handover Code: ${newOrder.pickupCode}.`,
-      type: 'order_update',
-      linkUrl: '/orders',
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  const updateOrderStatus = async (orderId: string, status: OrderStatus, notes?: string) => {
+    const res = await fetch('/api/orders', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, status, notes }),
     });
-
-    return newOrder;
+    if (res.ok) {
+      await refreshStore();
+    }
   };
 
-  // Update Order Status (Admin & Seller Handover Confirmation)
-  const updateOrderStatus = (orderId: string, status: OrderStatus, notes?: string) => {
-    const targetOrder = orders.find((o) => o.id === orderId);
-    const updatedOrders = orders.map((o) => {
-      if (o.id === orderId) {
-        return {
-          ...o,
-          orderStatus: status,
-        };
-      }
-      return o;
+  const proposeExchange = async (
+    exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>
+  ): Promise<ProductExchange | null> => {
+    const res = await fetch('/api/exchanges', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(exchangeData),
     });
-    setOrdersState(updatedOrders);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updatedOrders));
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Could not submit swap proposal.');
     }
-
-    if (targetOrder) {
-      addNotification({
-        id: `notif-${Date.now()}`,
-        userId: targetOrder.buyerId,
-        title: `Order #${targetOrder.orderNumber} Status: ${status.replace(/_/g, ' ').toUpperCase()}`,
-        message: notes || `Your order status is now ${status.replace(/_/g, ' ')}.`,
-        type: 'order_update',
-        linkUrl: '/orders',
-        isRead: false,
-        createdAt: new Date().toISOString(),
-      });
-
-      // Dispatch order confirmation email to the buyer when order is confirmed
-      if (status === 'confirmed' && targetOrder.orderStatus !== 'confirmed' && typeof window !== 'undefined') {
-        const accounts = getRegisteredAccounts();
-        const matchedAccount = accounts.find(
-          (acc) =>
-            acc.user.id === targetOrder.buyerId ||
-            (targetOrder.buyerName &&
-              acc.user.fullName.toLowerCase() === targetOrder.buyerName.toLowerCase())
-        );
-        const recipientEmail =
-          targetOrder.buyerEmail ||
-          matchedAccount?.user.email ||
-          (currentUser?.id === targetOrder.buyerId ? currentUser.email : undefined);
-
-        if (recipientEmail) {
-          fetch('/api/orders/confirm-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              toEmail: recipientEmail,
-              buyerName: targetOrder.buyerName,
-              orderNumber: targetOrder.orderNumber,
-              totalAmount: targetOrder.totalAmount,
-              pickupCode: targetOrder.pickupCode,
-              deliveryAddress: targetOrder.deliveryAddress,
-              fulfillmentType: targetOrder.fulfillmentType,
-              items: targetOrder.items.map((item) => ({
-                title: item.product.title,
-                quantity: item.quantity,
-                unitPrice: item.unitPrice,
-              })),
-            }),
-          })
-            .then(async (res) => {
-              if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                console.warn('[Order Confirmation Email] Failed:', err.error || res.status);
-              }
-            })
-            .catch((err) => {
-              console.warn('[Order Confirmation Email] Network error:', err);
-            });
-        }
-      }
-    }
+    await refreshStore();
+    return data.exchange as ProductExchange;
   };
 
-  // Smart Swap: Propose Product Exchange
-  const proposeExchange = (exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>) => {
-    const newEx: ProductExchange = {
-      ...exchangeData,
-      id: `ex-${Date.now()}`,
-      status: 'proposed',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newEx, ...exchanges];
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
-    }
-
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: exchangeData.ownerId,
-      title: 'New Book Swap Proposal!',
-      message: `${exchangeData.requesterName} proposed swapping "${exchangeData.offeredProduct.title}" for your "${exchangeData.targetProduct.title}".`,
-      type: 'exchange_request',
-      linkUrl: '/exchange',
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  const updateExchangeStatus = async (
+    exchangeId: string,
+    status: ProductExchange['status']
+  ) => {
+    const res = await fetch('/api/exchanges', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exchangeId, status }),
     });
-
-    return newEx;
+    if (res.ok) {
+      await refreshStore();
+    }
   };
 
-  // Update Exchange Status (Accept, Complete, Decline, or Cancel)
-  const updateExchangeStatus = (exchangeId: string, status: ProductExchange['status']) => {
-    const updated = exchanges.map((ex) => {
-      if (ex.id === exchangeId) {
-        return {
-          ...ex,
-          status,
-          completedAt: status === 'completed' ? new Date().toISOString() : ex.completedAt,
-        };
-      }
-      return ex;
+  const rateExchange = async (exchangeId: string, rating: number, ratingComment?: string) => {
+    const res = await fetch('/api/exchanges', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exchangeId, rating, ratingComment }),
     });
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
+    if (res.ok) {
+      await refreshStore();
     }
   };
 
-  // Rate Completed Exchange
-  const rateExchange = (exchangeId: string, rating: number, ratingComment?: string) => {
-    const clampedRating = Math.min(5, Math.max(1, Math.round(rating)));
-    const updated = exchanges.map((ex) =>
-      ex.id === exchangeId
-        ? { ...ex, rating: clampedRating, ratingComment: ratingComment?.trim() || undefined }
-        : ex
-    );
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
-    }
-  };
-
-  // Product Reporting (Content Moderation)
-  const reportProduct = (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => {
-    const newReport: ProductReport = {
-      ...report,
-      id: `rep-${Date.now()}`,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newReport, ...productReports];
-    setProductReportsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCT_REPORTS, JSON.stringify(updated));
-    }
-
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Listing Report Submitted',
-      message: `Thank you for keeping campus safe. Our moderator team is reviewing "${report.productTitle}".`,
-      type: 'system',
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  const reportProduct = async (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => {
+    await fetch('/api/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
     });
+    await refreshStore();
   };
 
-  // User Blocking
-  const blockUser = (userIdToBlock: string) => {
+  const reviewProductReport = async (reportId: string, action: 'dismiss' | 'delist') => {
+    await fetch('/api/reports', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reportId, action }),
+    });
+    await refreshStore();
+  };
+
+  const blockUser = async (userIdToBlock: string) => {
     if (!currentUser) return;
     const currentBlocked = currentUser.blockedUserIds || [];
     if (!currentBlocked.includes(userIdToBlock)) {
-      const updatedUser: User = {
-        ...currentUser,
-        blockedUserIds: [...currentBlocked, userIdToBlock],
-      };
-      setCurrentUser(updatedUser);
+      const nextBlocked = [...currentBlocked, userIdToBlock];
+      await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blockedUserIds: nextBlocked }),
+      });
+      await refreshStore();
     }
   };
 
-  const unblockUser = (userIdToUnblock: string) => {
+  const unblockUser = async (userIdToUnblock: string) => {
     if (!currentUser) return;
     const currentBlocked = currentUser.blockedUserIds || [];
-    const updatedUser: User = {
-      ...currentUser,
-      blockedUserIds: currentBlocked.filter(id => id !== userIdToUnblock),
-    };
-    setCurrentUser(updatedUser);
+    const nextBlocked = currentBlocked.filter((id) => id !== userIdToUnblock);
+    await fetch('/api/auth/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ blockedUserIds: nextBlocked }),
+    });
+    await refreshStore();
   };
 
-  // Dynamic Environmental Calculation strictly from real completed transactions
   const environmentalStats: EnvironmentalStats = useMemo(() => {
-    // 1. Completed Orders
-    const completedOrders = orders.filter((o) => o.orderStatus === 'completed');
-    // 2. Completed Swaps
-    const completedSwaps = exchanges.filter((e) => e.status === 'completed');
+    const completedOrders = completedOrdersForStats;
+    const completedSwaps = completedExchangesForStats;
 
     let totalItems = 0;
     let moneySaved = 0;
@@ -541,7 +495,6 @@ export function useAppStore() {
     let co2Kg = 0;
     let waterL = 0;
 
-    // Process completed purchase orders
     completedOrders.forEach((order) => {
       order.items.forEach((item) => {
         const qty = item.quantity || 1;
@@ -550,25 +503,24 @@ export function useAppStore() {
         const sell = item.unitPrice || item.product.sellingPrice || 250;
         moneySaved += Math.max(orig - sell, 0) * qty;
 
-        // Life Cycle Assessment factors (EPN)
-        const isElectronics = item.product.categoryName === 'Calculators' || item.product.categoryName === 'Lab Equipment';
+        const isElectronics =
+          item.product.categoryName === 'Calculators' ||
+          item.product.categoryName === 'Lab Equipment';
         if (isElectronics) {
-          co2Kg += 4.2 * qty; // Embodied electronics carbon
+          co2Kg += 4.2 * qty;
           waterL += 12 * qty;
         } else {
-          // Standard Academic Book: ~1.1 kg paper weight
           const bookPaperWeight = 1.1;
           paperKg += bookPaperWeight * qty;
-          co2Kg += (bookPaperWeight * 1.54) * qty; // 1.54 kg CO2 per kg virgin paper
-          waterL += (bookPaperWeight * 26.0) * qty; // 26L water per kg virgin paper
+          co2Kg += bookPaperWeight * 1.54 * qty;
+          waterL += bookPaperWeight * 26.0 * qty;
         }
       });
     });
 
-    // Process completed peer swaps (both participants reuse 1 item)
     completedSwaps.forEach(() => {
       totalItems += 2;
-      moneySaved += 800; // Estimated 2 academic books saved
+      moneySaved += 800;
       paperKg += 2.2;
       co2Kg += 3.38;
       waterL += 57.2;
@@ -583,96 +535,45 @@ export function useAppStore() {
       paperSavedKg: Number(paperKg.toFixed(1)),
       verifiedTransactionsCount: completedOrders.length + completedSwaps.length,
     };
-  }, [orders, exchanges]);
+  }, [completedOrdersForStats, completedExchangesForStats]);
 
-  // Submit Verification Request
-  const submitVerification = (req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>) => {
-    const autoVerified = req.nameMatchScore >= 80;
-    const finalStatus: VerificationStatus = autoVerified ? 'verified' : 'pending';
-
-    const newReq: VerificationRequest = {
-      ...req,
-      id: `verif-${Date.now()}`,
-      status: finalStatus,
-      submittedAt: new Date().toISOString(),
-    };
-    const updated = [newReq, ...verifications];
-    setVerificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.VERIFICATIONS, JSON.stringify(updated));
-    }
-
-    if (currentUser) {
-      const updatedUser: User = {
-        ...currentUser,
-        verificationStatus: finalStatus,
-        verifiedLegalName: req.verifiedLegalName,
-        isEmailVerified: true,
-        isMobileVerified: true,
-      };
-      setCurrentUser(updatedUser);
-      updateRegisteredAccountVerification(updatedUser.id, updatedUser.email, finalStatus);
-    }
-  };
-
-  // Review Verification (Admin)
-  const reviewVerification = (verifId: string, approve: boolean, reason?: string) => {
-    const finalStatus: VerificationStatus = approve ? 'verified' : 'rejected';
-    const target = verifications.find((v) => v.id === verifId);
-
-    const updated = verifications.map((v) => {
-      if (v.id === verifId) {
-        return {
-          ...v,
-          status: finalStatus,
-          rejectionReason: reason,
-          reviewedAt: new Date().toISOString(),
-        };
-      }
-      return v;
+  const submitVerification = async (
+    req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>
+  ) => {
+    await fetch('/api/verifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
     });
-    setVerificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.VERIFICATIONS, JSON.stringify(updated));
-    }
-
-    if (target) {
-      updateRegisteredAccountVerification(target.userId, target.userEmail, finalStatus);
-      if (
-        currentUser &&
-        (currentUser.id === target.userId ||
-          (currentUser.email && currentUser.email.toLowerCase() === target.userEmail.toLowerCase()))
-      ) {
-        setCurrentUser({
-          ...currentUser,
-          verificationStatus: finalStatus,
-        });
-      }
-    }
+    await refreshStore();
   };
 
-  // Notifications
+  const reviewVerification = async (verifId: string, approve: boolean, reason?: string) => {
+    await fetch('/api/verifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verifId, approve, reason }),
+    });
+    await refreshStore();
+  };
+
   const addNotification = (item: NotificationItem) => {
-    const updated = [item, ...notifications];
-    setNotificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(updated));
+    setNotificationsState((prev) => [item, ...prev]);
+  };
+
+  const markNotificationsAsRead = async () => {
+    setNotificationsState((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    if (currentUser) {
+      await fetch('/api/notifications', { method: 'PATCH' });
     }
   };
 
-  const markNotificationsAsRead = () => {
-    const updated = notifications.map((n) => ({ ...n, isRead: true }));
-    setNotificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(updated));
-    }
-  };
-
-  return {
+  const value: AppStoreContextValue = {
     isInitialized,
     currentUser,
     setCurrentUser,
     logout,
+    refreshStore,
     switchDemoUser,
     selectedCampus,
     setSelectedCampus,
@@ -681,6 +582,7 @@ export function useAppStore() {
     addCustomInstitution,
     products,
     addProduct,
+    delistProduct,
     cart,
     addToCart,
     removeFromCart,
@@ -697,6 +599,7 @@ export function useAppStore() {
     rateExchange,
     productReports,
     reportProduct,
+    reviewProductReport,
     blockUser,
     unblockUser,
     environmentalStats,
@@ -708,4 +611,14 @@ export function useAppStore() {
     addNotification,
     markNotificationsAsRead,
   };
+
+  return React.createElement(AppStoreContext.Provider, { value }, children);
+}
+
+export function useAppStore(): AppStoreContextValue {
+  const ctx = useContext(AppStoreContext);
+  if (!ctx) {
+    throw new Error('useAppStore must be used inside AppStoreProvider');
+  }
+  return ctx;
 }

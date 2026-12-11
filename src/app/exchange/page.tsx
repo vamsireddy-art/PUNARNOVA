@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { 
   Repeat, 
   ArrowRightLeft, 
@@ -23,8 +24,10 @@ import { useAppStore } from '@/lib/store';
 import { findTopSwapMatches } from '@/lib/swap-matcher';
 import { ProductExchange, Product } from '@/types';
 
-export default function ExchangeMarketplacePage() {
-  const { products, currentUser, exchanges, proposeExchange, updateExchangeStatus, rateExchange, allInstitutions, selectedCampus } = useAppStore();
+function ExchangeMarketplaceContent() {
+  const searchParams = useSearchParams();
+  const targetParam = searchParams.get('target');
+  const { products, currentUser, exchanges, proposeExchange, updateExchangeStatus, rateExchange, selectedCampus } = useAppStore();
   const exchangeableProducts = products.filter((p) => p.isExchangeAvailable && p.status === 'available');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +39,14 @@ export default function ExchangeMarketplacePage() {
   const [exchangeNote, setExchangeNote] = useState('');
   const [handoverSpot, setHandoverSpot] = useState('Central Library Foyer');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [swapError, setSwapError] = useState('');
+
+  useEffect(() => {
+    if (targetParam && products.length > 0 && !selectedTargetProduct) {
+      const matched = products.find((p) => p.id === targetParam);
+      if (matched) setSelectedTargetProduct(matched);
+    }
+  }, [targetParam, products, selectedTargetProduct]);
 
   // Filter exchanges relevant to logged in user or general demo
   const userExchanges = currentUser
@@ -68,53 +79,62 @@ export default function ExchangeMarketplacePage() {
     return findTopSwapMatches(scopePool, 4);
   }, [exchangeableProducts, campusScope, selectedCampus]);
 
-  const handleProposeSwap = (e: React.FormEvent) => {
+  const handleProposeSwap = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSwapError('');
+    if (!currentUser) {
+      setSwapError('Please sign in first to propose an exchange.');
+      return;
+    }
     if (!selectedTargetProduct || !myOfferedProductTitle.trim()) return;
 
-    proposeExchange({
-      requesterId: currentUser?.id || 'guest',
-      requesterName: currentUser?.fullName || 'Student',
-      requesterCampus: currentUser?.institutionName || selectedCampus?.name || 'Campus Partner',
-      offeredProduct: {
-        id: `offered-${Date.now()}`,
-        sellerId: currentUser?.id || 'guest',
-        sellerName: currentUser?.fullName || 'Student',
-        sellerVerificationStatus: currentUser?.verificationStatus || 'not_verified',
-        institutionId: currentUser?.institutionId || 'inst-aditya',
-        institutionName: currentUser?.institutionName || 'Aditya University',
-        categoryId: 'cat-exchange',
-        categoryName: 'Books & Coursework',
-        title: myOfferedProductTitle.trim(),
-        description: exchangeNote,
-        brand: 'Academic',
-        condition: 'Good',
-        originalPrice: 600,
-        sellingPrice: 0,
-        images: [],
-        status: 'available',
-        isNegotiable: false,
-        isExchangeAvailable: true,
-        deliveryAvailable: false,
-        viewCount: 0,
-        wishlistCount: 0,
-        createdAt: new Date().toISOString(),
-      },
-      targetProduct: selectedTargetProduct,
-      ownerId: selectedTargetProduct.sellerId,
-      ownerName: selectedTargetProduct.sellerName,
-      ownerCampus: selectedTargetProduct.institutionName,
-      notes: exchangeNote || 'Direct book exchange proposed',
-      handoverSpot,
-    });
+    try {
+      await proposeExchange({
+        requesterId: currentUser.id,
+        requesterName: currentUser.fullName,
+        requesterCampus: currentUser.institutionName || selectedCampus?.name || 'Campus Partner',
+        offeredProduct: {
+          id: `offered-${Date.now()}`,
+          sellerId: currentUser.id,
+          sellerName: currentUser.fullName,
+          sellerVerificationStatus: currentUser.verificationStatus,
+          institutionId: currentUser.institutionId || 'inst-aditya',
+          institutionName: currentUser.institutionName || 'Aditya University',
+          categoryId: 'cat-exchange',
+          categoryName: 'Books & Coursework',
+          title: myOfferedProductTitle.trim(),
+          description: exchangeNote,
+          brand: 'Academic',
+          condition: 'Good',
+          originalPrice: 600,
+          sellingPrice: 0,
+          images: [],
+          status: 'available',
+          isNegotiable: false,
+          isExchangeAvailable: true,
+          deliveryAvailable: false,
+          viewCount: 0,
+          wishlistCount: 0,
+          createdAt: new Date().toISOString(),
+        },
+        targetProduct: selectedTargetProduct,
+        ownerId: selectedTargetProduct.sellerId,
+        ownerName: selectedTargetProduct.sellerName,
+        ownerCampus: selectedTargetProduct.institutionName,
+        notes: exchangeNote || 'Direct book exchange proposed',
+        handoverSpot,
+      });
 
-    setIsSuccess(true);
-    setTimeout(() => {
-      setIsSuccess(false);
-      setSelectedTargetProduct(null);
-      setMyOfferedProductTitle('');
-      setExchangeNote('');
-    }, 2000);
+      setIsSuccess(true);
+      setTimeout(() => {
+        setIsSuccess(false);
+        setSelectedTargetProduct(null);
+        setMyOfferedProductTitle('');
+        setExchangeNote('');
+      }, 2000);
+    } catch (err: any) {
+      setSwapError(err?.message || 'Could not submit swap proposal.');
+    }
   };
 
   return (
@@ -473,6 +493,16 @@ export default function ExchangeMarketplacePage() {
               </div>
             ) : (
               <form onSubmit={handleProposeSwap} className="space-y-4 text-xs">
+                {swapError && (
+                  <div className="p-2.5 bg-red-500/10 border border-error/30 text-error rounded-xl text-[11px] font-medium">
+                    {swapError}{' '}
+                    {!currentUser && (
+                      <Link href="/auth/signin" className="underline font-bold">
+                        Sign In
+                      </Link>
+                    )}
+                  </div>
+                )}
                 <div>
                   <label className="block font-bold text-body mb-1">
                     What textbook / gear are you offering?
@@ -537,5 +567,13 @@ export default function ExchangeMarketplacePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ExchangeMarketplacePage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-xs text-muted">Loading Smart Swap...</div>}>
+      <ExchangeMarketplaceContent />
+    </Suspense>
   );
 }

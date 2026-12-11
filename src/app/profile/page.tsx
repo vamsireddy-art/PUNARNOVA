@@ -15,7 +15,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
-import { updateUserAccount } from '@/lib/auth';
 import { InstitutionType } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,24 +56,28 @@ export default function ProfilePage() {
     );
   }
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const matchedInst = allInstitutions.find((i) => i.name === institutionName);
-    const updatedUser = {
-      ...currentUser,
-      fullName: fullName.trim() || currentUser.fullName,
-      mobileNumber: mobileNumber.trim(),
-      institutionName: institutionName.trim() || currentUser.institutionName,
-      institutionId: matchedInst?.id || currentUser.institutionId,
-      institutionType,
-      bio: bio.trim(),
-    };
-
-    setCurrentUser(updatedUser);
-    updateUserAccount(updatedUser);
-    setIsEditing(false);
-    setToastMsg('Profile updated successfully.');
-    setTimeout(() => setToastMsg(''), 3000);
+    const res = await fetch('/api/auth/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: fullName.trim() || currentUser.fullName,
+        mobileNumber: mobileNumber.trim(),
+        institutionName: institutionName.trim() || currentUser.institutionName,
+        institutionId: matchedInst?.id || currentUser.institutionId,
+        institutionType,
+        bio: bio.trim(),
+      }),
+    });
+    const data = await res.json();
+    if (res.ok && data.success && data.user) {
+      setCurrentUser(data.user);
+      setIsEditing(false);
+      setToastMsg('Profile updated successfully.');
+      setTimeout(() => setToastMsg(''), 3000);
+    }
   };
 
   return (
@@ -143,7 +146,7 @@ export default function ProfilePage() {
 
         <Link
           href="/verification"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-secondary hover:bg-border/60 border border-border text-xs font-semibold text-heading transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface hover:bg-background border border-border text-xs font-semibold text-heading transition-colors shadow-xs"
         >
           <ShieldCheck className="w-4 h-4 text-primary" />
           <span>Verification Center</span>
@@ -171,6 +174,7 @@ export default function ProfilePage() {
                 disabled
                 helperText="Verified email cannot be changed directly."
                 leftIcon={<Mail className="w-4 h-4" />}
+                className="disabled:bg-background/70"
               />
               <Input
                 label="Phone Number"
@@ -233,24 +237,24 @@ export default function ProfilePage() {
               Account Details
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border">
-                <span className="text-xs text-muted block mb-0.5">Full Name</span>
+              <div className="p-4 rounded-xl bg-background/70 border border-border">
+                <span className="text-xs text-muted block mb-1">Full Name</span>
                 <span className="font-semibold text-heading">{currentUser.fullName}</span>
               </div>
-              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border">
-                <span className="text-xs text-muted block mb-0.5">Email Address</span>
+              <div className="p-4 rounded-xl bg-background/70 border border-border">
+                <span className="text-xs text-muted block mb-1">Email Address</span>
                 <span className="font-semibold text-heading">{currentUser.email}</span>
               </div>
-              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border">
-                <span className="text-xs text-muted block mb-0.5">Phone Number</span>
+              <div className="p-4 rounded-xl bg-background/70 border border-border">
+                <span className="text-xs text-muted block mb-1">Phone Number</span>
                 <span className="font-semibold text-heading">
                   {currentUser.mobileNumber || 'Not provided'}
                 </span>
               </div>
-              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border">
-                <span className="text-xs text-muted block mb-0.5">Institution & Type</span>
+              <div className="p-4 rounded-xl bg-background/70 border border-border">
+                <span className="text-xs text-muted block mb-1">Institution & Type</span>
                 <span className="font-semibold text-heading flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <Building2 className="w-3.5 h-3.5 text-muted shrink-0" />
                   <span className="truncate">
                     {currentUser.institutionName || 'Not specified'} ({currentUser.institutionType || 'University'})
                   </span>

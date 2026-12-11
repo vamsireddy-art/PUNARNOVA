@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyResetToken, markResetTokenUsed } from '@/lib/resetToken';
 import { saveResetPassword } from '@/lib/passwordResetStore';
+import { isResetTokenJtiUsed, markResetTokenJtiUsedDb, updateDbPassword } from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +14,13 @@ export async function POST(request: Request) {
     if (!verification.valid || !verification.email) {
       return NextResponse.json(
         { success: false, error: verification.error || 'Invalid or expired password reset link.' },
+        { status: 400 }
+      );
+    }
+
+    if (verification.jti && (await isResetTokenJtiUsed(verification.jti))) {
+      return NextResponse.json(
+        { success: false, error: 'This password reset link has already been used. Please request a new one.' },
         { status: 400 }
       );
     }
@@ -35,9 +43,11 @@ export async function POST(request: Request) {
 
     if (verification.jti) {
       markResetTokenUsed(verification.jti);
+      await markResetTokenJtiUsedDb(verification.jti);
     }
 
     await saveResetPassword(verification.email, newPassword);
+    await updateDbPassword(verification.email, newPassword);
 
     return NextResponse.json({
       success: true,

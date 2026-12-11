@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
     const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
-    if (keySecret && !isDemoMode) {
+    if (keySecret) {
       if (!paymentId || !signature) {
         return NextResponse.json(
           { verified: false, error: 'Missing razorpay_payment_id or razorpay_signature.' },

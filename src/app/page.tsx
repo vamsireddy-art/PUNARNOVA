@@ -65,9 +65,10 @@ export default function DashboardPage() {
     }
   };
 
+  const availableProducts = products.filter((p) => p.status === 'available');
   const campusProducts = selectedCampus
-    ? products.filter((p) => p.institutionId === selectedCampus.id)
-    : products;
+    ? availableProducts.filter((p) => p.institutionId === selectedCampus.id)
+    : availableProducts;
 
   const recentProducts = [...campusProducts].reverse().slice(0, 4);
   const recommendedProducts = [...campusProducts]

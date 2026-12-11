@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, Send, Tag, AlertTriangle, Ban, CheckCircle2, Shield, DollarSign } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Send, Tag, AlertTriangle, Ban, CheckCircle2, Shield } from 'lucide-react';
 import { Product, Message } from '@/types';
 import { useAppStore } from '@/lib/store';
 
@@ -12,29 +12,76 @@ interface ChatModalProps {
 }
 
 export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
-  const { currentUser, addNotification } = useAppStore();
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'm-1',
-      conversationId: `conv-${product.id}`,
-      senderId: product.sellerId,
-      senderName: product.sellerName,
-      messageType: 'text',
-      content: `Hi ${currentUser?.fullName || 'there'}! Thanks for your interest in "${product.title}". Let me know if you want to inspect it or arrange a campus handover!`,
-      createdAt: '10:00 AM',
-    },
-  ]);
+  const { currentUser, blockUser, reportProduct } = useAppStore();
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [offerAmount, setOfferAmount] = useState<string>('');
   const [showOfferBox, setShowOfferBox] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [reported, setReported] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const defaultGreeting: Message = {
+      id: 'm-1',
+      conversationId: `conv-${product.id}`,
+      senderId: product.sellerId,
+      senderName: product.sellerName,
+      messageType: 'text',
+      content: `Hi ${currentUser?.fullName || 'there'}! Thanks for your interest in "${product.title}". Let me know if you want to inspect it or arrange a campus handover!`,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!currentUser) {
+      setMessages([defaultGreeting]);
+      return;
+    }
+
+    fetch(
+      `/api/chats?productId=${encodeURIComponent(product.id)}&buyerId=${encodeURIComponent(
+        currentUser.id
+      )}&sellerId=${encodeURIComponent(product.sellerId)}`,
+      { cache: 'no-store' }
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.messages) && data.messages.length > 0) {
+          setMessages(data.messages);
+        } else {
+          setMessages([defaultGreeting]);
+        }
+      })
+      .catch(() => {
+        setMessages([defaultGreeting]);
+      });
+  }, [isOpen, product.id, product.sellerId, product.sellerName, product.title, currentUser]);
+
   if (!isOpen) return null;
 
-  const handleSendText = (e: React.FormEvent) => {
+  const handleSendText = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim() || isBlocked) return;
+    const content = inputText.trim();
+    setInputText('');
+
+    if (currentUser) {
+      const res = await fetch('/api/chats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          buyerId: currentUser.id === product.sellerId ? undefined : currentUser.id,
+          buyerName: currentUser.fullName,
+          messageType: 'text',
+          content,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.message) {
+        setMessages((prev) => [...prev, data.message]);
+        return;
+      }
+    }
 
     const newMsg: Message = {
       id: `msg-${Date.now()}`,
@@ -42,31 +89,40 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
       senderId: currentUser?.id || 'guest',
       senderName: currentUser?.fullName || 'Guest User',
       messageType: 'text',
-      content: inputText.trim(),
+      content,
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-
     setMessages((prev) => [...prev, newMsg]);
-    setInputText('');
-
-    // Simulate seller peer reply after 1.5s
-    setTimeout(() => {
-      const replyMsg: Message = {
-        id: `msg-${Date.now() + 1}`,
-        conversationId: `conv-${product.id}`,
-        senderId: product.sellerId,
-        senderName: product.sellerName,
-        messageType: 'text',
-        content: `Sounds good! I am available between 3 PM and 6 PM near ${product.pickupLocationNotes || 'the campus library'}.`,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, replyMsg]);
-    }, 1500);
   };
 
-  const handleSendOffer = () => {
+  const handleSendOffer = async () => {
     const amount = parseFloat(offerAmount);
     if (!amount || amount <= 0) return;
+
+    const content = `Proposed counter-offer of ₹${amount.toLocaleString('en-IN')}`;
+    setShowOfferBox(false);
+    setOfferAmount('');
+
+    if (currentUser) {
+      const res = await fetch('/api/chats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          buyerId: currentUser.id,
+          buyerName: currentUser.fullName,
+          messageType: 'price_offer',
+          content,
+          offerAmount: amount,
+          offerStatus: 'pending',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.message) {
+        setMessages((prev) => [...prev, data.message]);
+        return;
+      }
+    }
 
     const offerMsg: Message = {
       id: `msg-${Date.now()}`,
@@ -74,60 +130,12 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
       senderId: currentUser?.id || 'guest',
       senderName: currentUser?.fullName || 'Guest User',
       messageType: 'price_offer',
-      content: `Proposed counter-offer of ₹${amount.toLocaleString('en-IN')}`,
+      content,
       offerAmount: amount,
       offerStatus: 'pending',
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-
     setMessages((prev) => [...prev, offerMsg]);
-    setShowOfferBox(false);
-    setOfferAmount('');
-
-    // Notify seller simulation
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: product.sellerId,
-      title: 'Counter Offer Received',
-      message: `${currentUser?.fullName || 'A student buyer'} made an offer of ₹${amount} for ${product.title}.`,
-      type: 'chat_message',
-      linkUrl: `/product/${product.id}`,
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    });
-
-    // Auto accept if reasonable within 15%
-    setTimeout(() => {
-      if (amount >= product.sellingPrice * 0.85) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `msg-${Date.now() + 1}`,
-            conversationId: `conv-${product.id}`,
-            senderId: product.sellerId,
-            senderName: product.sellerName,
-            messageType: 'deal_accepted',
-            content: `Accepted! Let us proceed with ₹${amount.toLocaleString('en-IN')}. Please click Buy Now to lock the handover!`,
-            offerAmount: amount,
-            offerStatus: 'accepted',
-            createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `msg-${Date.now() + 1}`,
-            conversationId: `conv-${product.id}`,
-            senderId: product.sellerId,
-            senderName: product.sellerName,
-            messageType: 'text',
-            content: `₹${amount} is a bit too low since this item is already priced at ₹${product.sellingPrice} with AI fair pricing. Could you do ₹${Math.round(product.sellingPrice * 0.92)}?`,
-            createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-      }
-    }, 1800);
   };
 
   return (
@@ -167,23 +175,32 @@ export function ChatModal({ product, isOpen, onClose }: ChatModalProps) {
           <div className="flex items-center space-x-1">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (confirm('Are you sure you want to report this user for moderation review?')) {
                   setReported(true);
-                  alert('Thank you. A moderation report has been flagged to the campus admin.');
+                  await reportProduct({
+                    productId: product.id,
+                    productTitle: product.title,
+                    reporterId: currentUser?.id || 'anonymous_student',
+                    reporterName: currentUser?.fullName || 'Campus Peer',
+                    reason: 'inappropriate',
+                    description: `Reported seller ${product.sellerName} from in-app chat.`,
+                  });
                 }
               }}
               aria-label="Report user"
-              className="p-1.5 text-muted hover:text-amber-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition"
+              className={`p-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition ${reported ? 'text-amber-600' : 'text-muted hover:text-amber-600'}`}
               title="Report User"
             >
               <AlertTriangle className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 setIsBlocked(!isBlocked);
-                alert(isBlocked ? 'User unblocked' : 'User blocked from sending further messages');
+                if (!isBlocked) {
+                  await blockUser(product.sellerId);
+                }
               }}
               aria-label={isBlocked ? 'Unblock user' : 'Block user'}
               className={`p-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition ${isBlocked ? 'text-rose-600' : 'text-muted hover:text-rose-600'}`}

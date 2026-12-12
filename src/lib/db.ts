@@ -138,12 +138,12 @@ function createInitialDbState(): LocalDatabaseState {
   return {
     accounts: seedAccounts,
     institutions: [...MOCK_INSTITUTIONS],
-    products: [...MOCK_PRODUCTS],
-    orders: [...MOCK_ORDERS],
-    verifications: [...MOCK_VERIFICATIONS],
-    exchanges: [...MOCK_EXCHANGES],
-    productReports: [...MOCK_PRODUCT_REPORTS],
-    notifications: [...MOCK_NOTIFICATIONS],
+    products: [],
+    orders: [],
+    verifications: [],
+    exchanges: [],
+    productReports: [],
+    notifications: [],
     wishlists: {},
     conversations: [],
     messages: {},
@@ -267,76 +267,6 @@ async function ensureSupabaseSeeded(): Promise<void> {
           money_saved_inr: acc.user.moneySavedInr || 0,
         }));
         sbCheck(await admin.from('users').upsert(userRows, { onConflict: 'id' }), 'users upsert');
-
-        // 4. Seed Products & Images if Supabase products table is currently empty
-        const { count: prodCount } = await admin.from('products').select('id', { count: 'exact' }).limit(1);
-        if ((prodCount ?? 0) === 0 && db.products.length > 0) {
-          for (const p of db.products) {
-            await upsertProductInSupabase(admin, p);
-          }
-        }
-
-        // 5. Seed Verifications if empty
-        const { count: verifCount } = await admin.from('user_verifications').select('id', { count: 'exact' }).limit(1);
-        if ((verifCount ?? 0) === 0 && db.verifications.length > 0) {
-          const verifRows = db.verifications.map((v) => ({
-            id: toUuid(v.id),
-            user_id: toUuid(v.userId),
-            document_type: v.documentType,
-            document_url_encrypted: v.documentUrl,
-            verified_legal_name: v.verifiedLegalName,
-            name_match_score: v.nameMatchScore,
-            status: v.status,
-            rejection_reason: v.rejectionReason || null,
-            reviewed_at: v.reviewedAt || null,
-          }));
-          sbCheck(await admin.from('user_verifications').upsert(verifRows, { onConflict: 'id' }), 'verifications upsert');
-        }
-
-        // 6. Seed Orders if empty
-        const { count: ordCount } = await admin.from('orders').select('id', { count: 'exact' }).limit(1);
-        if ((ordCount ?? 0) === 0 && db.orders.length > 0) {
-          for (const ord of db.orders) {
-            await insertOrderInSupabase(admin, ord);
-          }
-        }
-
-        // 7. Seed Exchanges if empty
-        const { count: exCount } = await admin.from('product_exchanges').select('id', { count: 'exact' }).limit(1);
-        if ((exCount ?? 0) === 0 && db.exchanges.length > 0) {
-          for (const ex of db.exchanges) {
-            await insertExchangeInSupabase(admin, ex);
-          }
-        }
-
-        // 8. Seed Reports if empty
-        const { count: repCount } = await admin.from('product_reports').select('id', { count: 'exact' }).limit(1);
-        if ((repCount ?? 0) === 0 && db.productReports.length > 0) {
-          const repRows = db.productReports.map((r) => ({
-            id: toUuid(r.id),
-            product_id: toUuid(r.productId),
-            reporter_id: toUuid(r.reporterId),
-            reason: r.reason,
-            details: r.description,
-            status: r.status === 'resolved' ? 'action_taken' : r.status,
-          }));
-          sbCheck(await admin.from('product_reports').upsert(repRows, { onConflict: 'id' }), 'reports upsert');
-        }
-
-        // 9. Seed Notifications if empty
-        const { count: notifCount } = await admin.from('notifications').select('id', { count: 'exact' }).limit(1);
-        if ((notifCount ?? 0) === 0 && db.notifications.length > 0) {
-          const notifRows = db.notifications.map((n) => ({
-            id: toUuid(n.id),
-            user_id: toUuid(n.userId),
-            title: n.title,
-            message: n.message,
-            type: n.type === 'reward_unlocked' ? 'system' : n.type,
-            link_url: n.linkUrl || null,
-            is_read: n.isRead,
-          }));
-          sbCheck(await admin.from('notifications').upsert(notifRows, { onConflict: 'id' }), 'notifications upsert');
-        }
       } catch (err) {
         console.warn('[Supabase Seed Warning]', err instanceof Error ? err.message : err);
         globalThis.__punarnovaSupabaseSeedPromise = undefined;
@@ -752,6 +682,168 @@ export async function updateDbUserProfile(
   });
 
   return updated;
+}
+
+export async function listDbAllUsersForAdmin(): Promise<User[]> {
+  await ensureSupabaseSeeded();
+  const db = readLocalDb();
+  return db.accounts.map((a) => a.user);
+}
+
+export async function adminUpdateDbUser(
+  targetUserId: string,
+  updates: Partial<
+    Pick<
+      User,
+      | 'fullName'
+      | 'mobileNumber'
+      | 'role'
+      | 'verificationStatus'
+      | 'isEmailVerified'
+      | 'isMobileVerified'
+    >
+  >
+): Promise<User | null> {
+  const db = readLocalDb();
+  const idx = db.accounts.findIndex((a) => a.user.id === targetUserId);
+  if (idx < 0) return null;
+
+  const updated: User = {
+    ...db.accounts[idx].user,
+    ...updates,
+    ...(updates.verificationStatus === 'verified'
+      ? { isEmailVerified: true, isMobileVerified: true }
+      : {}),
+  };
+  db.accounts[idx].user = updated;
+
+  if (updates.verificationStatus) {
+    db.products = db.products.map((p) =>
+      p.sellerId === targetUserId
+        ? { ...p, sellerVerificationStatus: updates.verificationStatus! }
+        : p
+    );
+  }
+
+  writeLocalDb(db);
+
+  await syncToSupabase(async (admin) => {
+    sbCheck(
+      await admin
+        .from('users')
+        .update({
+          full_name: updated.fullName,
+          mobile_number: updated.mobileNumber,
+          role: updated.role,
+          seller_verification_status: updated.verificationStatus,
+          is_email_verified: updated.isEmailVerified,
+          is_mobile_verified: updated.isMobileVerified,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', toUuid(targetUserId)),
+      'admin users update'
+    );
+  });
+
+  return updated;
+}
+
+export async function adminDeleteDbUser(targetUserId: string): Promise<boolean> {
+  const db = readLocalDb();
+  const before = db.accounts.length;
+  db.accounts = db.accounts.filter((a) => a.user.id !== targetUserId);
+  if (db.accounts.length === before) return false;
+
+  // Cascade cleanup in local DB so state stays consistent with Supabase
+  const userProductIds = new Set(
+    db.products.filter((p) => p.sellerId === targetUserId).map((p) => p.id)
+  );
+  db.products = db.products.filter((p) => p.sellerId !== targetUserId);
+  db.orders = db.orders.filter(
+    (o) => o.buyerId !== targetUserId && o.sellerId !== targetUserId
+  );
+  db.exchanges = db.exchanges.filter(
+    (e) =>
+      e.requesterId !== targetUserId &&
+      e.ownerId !== targetUserId &&
+      !userProductIds.has(e.offeredProduct.id) &&
+      !userProductIds.has(e.targetProduct.id)
+  );
+  db.verifications = db.verifications.filter((v) => v.userId !== targetUserId);
+  db.productReports = db.productReports.filter(
+    (r) => r.reporterId !== targetUserId && !userProductIds.has(r.productId)
+  );
+  db.notifications = db.notifications.filter((n) => n.userId !== targetUserId);
+  delete db.wishlists[targetUserId];
+  writeLocalDb(db);
+
+  await syncToSupabase(async (admin) => {
+    const userUuid = toUuid(targetUserId);
+
+    // 1. Delete user's conversations & messages
+    const { data: convs } = await admin
+      .from('conversations')
+      .select('id')
+      .or(`buyer_id.eq.${userUuid},seller_id.eq.${userUuid}`);
+    if (convs && convs.length > 0) {
+      const convIds = convs.map((c) => c.id);
+      await admin.from('messages').delete().in('conversation_id', convIds);
+      await admin.from('conversations').delete().in('id', convIds);
+    }
+    await admin.from('messages').delete().eq('sender_id', userUuid);
+
+    // 2. Delete exchanges & reports referencing user or user's products
+    const { data: userProds } = await admin
+      .from('products')
+      .select('id')
+      .eq('seller_id', userUuid);
+    const prodUuids = (userProds || []).map((p) => p.id);
+
+    await admin
+      .from('product_exchanges')
+      .delete()
+      .or(`requester_id.eq.${userUuid},owner_id.eq.${userUuid}`);
+    if (prodUuids.length > 0) {
+      await admin.from('product_exchanges').delete().in('offered_product_id', prodUuids);
+      await admin.from('product_exchanges').delete().in('target_product_id', prodUuids);
+      await admin.from('product_reports').delete().in('product_id', prodUuids);
+      await admin.from('order_items').delete().in('product_id', prodUuids);
+    }
+
+    await admin.from('product_reports').delete().eq('reporter_id', userUuid);
+    await admin
+      .from('user_reports')
+      .delete()
+      .or(`reporter_id.eq.${userUuid},reported_user_id.eq.${userUuid}`);
+
+    // 3. Delete orders & order_items for this user
+    const { data: userOrders } = await admin
+      .from('orders')
+      .select('id')
+      .or(`buyer_id.eq.${userUuid},seller_id.eq.${userUuid}`);
+    if (userOrders && userOrders.length > 0) {
+      const orderIds = userOrders.map((o) => o.id);
+      await admin.from('order_items').delete().in('order_id', orderIds);
+      await admin.from('payments').delete().in('order_id', orderIds);
+      await admin.from('reviews').delete().in('order_id', orderIds);
+      await admin.from('orders').delete().in('id', orderIds);
+    }
+
+    await admin.from('payments').delete().eq('user_id', userUuid);
+    await admin
+      .from('reviews')
+      .delete()
+      .or(`reviewer_id.eq.${userUuid},reviewee_id.eq.${userUuid}`);
+    await admin.from('admin_actions').delete().eq('admin_id', userUuid);
+
+    // 4. Delete user's products, verifications, notifications, wishlists, then user row
+    if (prodUuids.length > 0) {
+      await admin.from('products').delete().in('id', prodUuids);
+    }
+    sbCheck(await admin.from('users').delete().eq('id', userUuid), 'admin users delete');
+  });
+
+  return true;
 }
 
 // ---------------------------------------------------------------------------

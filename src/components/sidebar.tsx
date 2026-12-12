@@ -31,6 +31,31 @@ export function Sidebar() {
 
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
 
+<<<<<<< HEAD
+  const isAdmin = currentUser?.role === 'admin';
+
+  const navItems: { label: string; href: string; icon: any; badge?: number }[] = isAdmin
+    ? [
+        { label: 'Dashboard', href: '/', icon: LayoutDashboard },
+        { label: 'All Listings', href: '/listings', icon: Package },
+        { label: 'Customer Orders', href: '/orders', icon: ClipboardList },
+        { label: 'Customers', href: '/admin/customers', icon: Users },
+        { label: 'Profile', href: '/profile', icon: User },
+        { label: 'Settings', href: '/settings', icon: Settings },
+      ]
+    : [
+        { label: 'Dashboard', href: '/', icon: LayoutDashboard },
+        { label: 'Explore Marketplace', href: '/buy', icon: Store },
+        { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
+        { label: 'Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
+        { label: 'Sell Products', href: '/sell', icon: PlusCircle },
+        { label: 'My Listings', href: '/listings', icon: Package },
+        { label: 'Orders', href: '/orders', icon: ClipboardList },
+        { label: 'Smart Swap', href: '/exchange', icon: Repeat },
+        { label: 'Profile', href: '/profile', icon: User },
+        { label: 'Settings', href: '/settings', icon: Settings },
+      ];
+=======
   const navItems = [
     { label: 'Dashboard', href: '/', icon: LayoutDashboard },
     { label: 'Explore Marketplace', href: '/buy', icon: Store },
@@ -43,6 +68,7 @@ export function Sidebar() {
     { label: 'Profile', href: '/profile', icon: User },
     { label: 'Settings', href: '/settings', icon: Settings },
   ];
+>>>>>>> upstream/main
 
   const handleLogout = () => {
     logout();
@@ -106,14 +132,14 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               title={collapsed ? item.label : undefined}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all duration-150 ${
+              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
                 isActive
-                  ? 'bg-primary-soft text-primary font-semibold'
-                  : 'text-body hover:bg-surface hover:text-heading font-medium'
+                  ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                  : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-primary' : 'text-muted'}`} />
+                <Icon className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-primary' : 'text-muted'}`} />
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </div>
               {!collapsed && item.badge !== undefined && item.badge > 0 && (
@@ -130,26 +156,26 @@ export function Sidebar() {
           <Link
             href="/sustainability"
             title={collapsed ? 'Sustainability Impact' : undefined}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
+            className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
               pathname === '/sustainability'
-                ? 'bg-primary-soft text-primary font-semibold'
-                : 'text-body hover:bg-surface hover:text-heading font-medium'
+                ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
             }`}
           >
-            <Leaf className="w-4 h-4 shrink-0 text-primary" />
+            <Leaf className="w-4 h-4 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110" />
             {!collapsed && <span className="truncate">Impact Ledger</span>}
           </Link>
           {currentUser?.role === 'admin' && (
             <Link
               href="/admin"
               title={collapsed ? 'Admin Console' : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
+              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
                 pathname === '/admin'
-                  ? 'bg-primary-soft text-primary font-semibold'
-                  : 'text-body hover:bg-surface hover:text-heading font-medium'
+                  ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                  : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
               }`}
             >
-              <ShieldCheck className="w-4 h-4 shrink-0 text-primary" />
+              <ShieldCheck className="w-4 h-4 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110" />
               {!collapsed && <span className="truncate">Admin Console</span>}
             </Link>
           )}

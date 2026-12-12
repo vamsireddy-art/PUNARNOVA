@@ -12,6 +12,7 @@ export default function MyListingsPage() {
   const { currentUser, products, deleteProduct, syncError } = useAppStore();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'active' | 'deleted'>('active');
 
   if (!currentUser) {
     return (
@@ -37,6 +38,9 @@ export default function MyListingsPage() {
           (currentUser.fullName && p.sellerName.toLowerCase() === currentUser.fullName.toLowerCase())
       );
 
+  const currentListed = myProducts.filter((p) => p.status === 'available');
+  const deletedListed = myProducts.filter((p) => p.status !== 'available');
+
   const handleDelete = async (productId: string, title: string) => {
     setActionError(null);
     if (typeof window !== 'undefined' && !window.confirm(`Permanently delete "${title}" from PunarNova?`)) {
@@ -58,12 +62,8 @@ export default function MyListingsPage() {
             {isAdmin ? 'All Listings' : 'My Listings'}
           </h1>
           <p className="text-sm text-muted mt-1">
-<<<<<<< HEAD
             {currentListed.length} current {currentListed.length === 1 ? 'listing' : 'listings'} • {deletedListed.length} deleted
             {isAdmin ? ' across all users' : ''}
-=======
-            {myProducts.length} active or completed {myProducts.length === 1 ? 'listing' : 'listings'} posted by you.
->>>>>>> upstream/main
           </p>
         </div>
 
@@ -87,7 +87,6 @@ export default function MyListingsPage() {
       {myProducts.length === 0 ? (
         <EmptyState
           icon={<Package className="w-7 h-7" />}
-<<<<<<< HEAD
           title={filter === 'active' ? 'No Current Listings' : 'No Deleted Products'}
           description={
             filter === 'active'
@@ -99,12 +98,6 @@ export default function MyListingsPage() {
           actionLabel={filter === 'active' ? (isAdmin ? undefined : 'List Your First Product') : 'View Current Listings'}
           actionHref={filter === 'active' ? (isAdmin ? undefined : '/sell') : undefined}
           onAction={filter === 'deleted' ? () => setFilter('active') : undefined}
-=======
-          title="No Listings Yet"
-          description="Turn your previous semester textbooks, calculators, and lab equipment into cash or swap them with campus peers."
-          actionLabel="List Your First Product"
-          actionHref="/sell"
->>>>>>> upstream/main
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">

@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Leaf,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 
@@ -31,7 +32,6 @@ export function Sidebar() {
 
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
 
-<<<<<<< HEAD
   const isAdmin = currentUser?.role === 'admin';
 
   const navItems: { label: string; href: string; icon: any; badge?: number }[] = isAdmin
@@ -55,20 +55,6 @@ export function Sidebar() {
         { label: 'Profile', href: '/profile', icon: User },
         { label: 'Settings', href: '/settings', icon: Settings },
       ];
-=======
-  const navItems = [
-    { label: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { label: 'Explore Marketplace', href: '/buy', icon: Store },
-    { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
-    { label: 'Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
-    { label: 'Sell Products', href: '/sell', icon: PlusCircle },
-    { label: 'My Listings', href: '/listings', icon: Package },
-    { label: 'Orders', href: '/orders', icon: ClipboardList },
-    { label: 'Smart Swap', href: '/exchange', icon: Repeat },
-    { label: 'Profile', href: '/profile', icon: User },
-    { label: 'Settings', href: '/settings', icon: Settings },
-  ];
->>>>>>> upstream/main
 
   const handleLogout = () => {
     logout();

@@ -229,7 +229,7 @@ export default function DashboardPage() {
           <>
             <StatsCard
               label="Active Listings"
-              value={availableProducts.length}
+              value={products.filter((p) => p.status === 'available').length}
               sublabel={`Total: ${products.length} listings`}
               icon={<Package className="w-4 h-4" />}
             />

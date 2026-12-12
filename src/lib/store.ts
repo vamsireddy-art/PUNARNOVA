@@ -1,6 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  createContext,
+  useContext,
+  type ReactNode,
+} from 'react';
 import {
   User,
   Product,
@@ -19,7 +27,7 @@ import {
 
 const UI_CAMPUS_PREF_KEY = 'punarnova_selected_campus_id';
 
-export function useAppStore() {
+function useAppStoreState() {
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [allInstitutions, setAllInstitutionsState] = useState<Institution[]>([]);
   const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(null);
@@ -627,4 +635,21 @@ export function useAppStore() {
     markNotificationsAsRead,
     deleteNotification,
   };
+}
+
+type AppStoreValue = ReturnType<typeof useAppStoreState>;
+
+const AppStoreContext = createContext<AppStoreValue | null>(null);
+
+export function AppStoreProvider({ children }: { children: ReactNode }) {
+  const value = useAppStoreState();
+  return React.createElement(AppStoreContext.Provider, { value }, children);
+}
+
+export function useAppStore(): AppStoreValue {
+  const ctx = useContext(AppStoreContext);
+  if (!ctx) {
+    throw new Error('useAppStore must be used within an AppStoreProvider');
+  }
+  return ctx;
 }

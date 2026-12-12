@@ -9,10 +9,18 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 
 export default function MyListingsPage() {
-  const { currentUser, products, deleteProduct, syncError } = useAppStore();
+  const { currentUser, products, deleteProduct, syncError, isInitialized } = useAppStore();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'active' | 'deleted'>('active');
+  const [filter, setFilter] = useState<'all' | 'active' | 'deleted'>('all');
+
+  if (!isInitialized) {
+    return (
+      <div className="max-w-4xl mx-auto py-16 text-center text-xs text-muted">
+        Loading listings...
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
@@ -84,39 +92,131 @@ export default function MyListingsPage() {
         </div>
       )}
 
-      {myProducts.length === 0 ? (
-        <EmptyState
-          icon={<Package className="w-7 h-7" />}
-          title={filter === 'active' ? 'No Current Listings' : 'No Deleted Products'}
-          description={
-            filter === 'active'
-              ? isAdmin
-                ? 'There are currently no active listings from any users.'
-                : 'Turn your previous semester textbooks, calculators, and lab equipment into cash or swap them with campus peers.'
-              : 'Products you delete from your listings will appear here.'
-          }
-          actionLabel={filter === 'active' ? (isAdmin ? undefined : 'List Your First Product') : 'View Current Listings'}
-          actionHref={filter === 'active' ? (isAdmin ? undefined : '/sell') : undefined}
-          onAction={filter === 'deleted' ? () => setFilter('active') : undefined}
-        />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {myProducts.map((product) => (
-            <div key={product.id} className="flex flex-col gap-2">
-              <ProductCard product={product} />
-              <button
-                type="button"
-                disabled={deletingId === product.id}
-                onClick={() => handleDelete(product.id, product.title)}
-                className="w-full py-2 px-3 rounded-xl border border-error/30 text-error hover:bg-error/10 text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{deletingId === product.id ? 'Deleting...' : 'Delete Permanently'}</span>
-              </button>
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'all' as const, label: `All (${myProducts.length})` },
+          { key: 'active' as const, label: `Current Active (${currentListed.length})` },
+          { key: 'deleted' as const, label: `Deleted / Inactive (${deletedListed.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setFilter(tab.key)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+              filter === tab.key
+                ? 'bg-primary text-primary-foreground border-primary shadow-soft'
+                : 'bg-surface text-body border-border hover:bg-surface-secondary hover:text-heading'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {(() => {
+        const displayedProducts =
+          filter === 'active'
+            ? currentListed
+            : filter === 'deleted'
+              ? deletedListed
+              : myProducts;
+
+        if (displayedProducts.length === 0) {
+          return (
+            <EmptyState
+              icon={<Package className="w-7 h-7" />}
+              title={
+                filter === 'active'
+                  ? 'No Current Active Listings'
+                  : filter === 'deleted'
+                    ? 'No Deleted / Inactive Listings'
+                    : 'No Listings Found'
+              }
+              description={
+                filter === 'deleted'
+                  ? 'Deleted, sold, or inactive listings will appear here.'
+                  : isAdmin
+                    ? 'There are currently no listings from any users.'
+                    : 'Turn your previous semester textbooks, calculators, and lab equipment into cash or swap them with campus peers.'
+              }
+              actionLabel={
+                filter === 'deleted'
+                  ? 'View Current Active Listings'
+                  : isAdmin
+                    ? undefined
+                    : 'List Your First Product'
+              }
+              actionHref={filter === 'deleted' ? undefined : isAdmin ? undefined : '/sell'}
+              onAction={filter === 'deleted' ? () => setFilter('active') : undefined}
+            />
+          );
+        }
+
+        const renderProductGrid = (items: typeof myProducts) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {items.map((product) => (
+              <div key={product.id} className="flex flex-col gap-2">
+                <div className="relative">
+                  <ProductCard product={product} />
+                  {product.status !== 'available' && (
+                    <span className="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-rose-600 text-white shadow-soft">
+                      {product.status}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingId === product.id}
+                  onClick={() => handleDelete(product.id, product.title)}
+                  className="w-full py-2 px-3 rounded-xl border border-error/30 text-error hover:bg-error/10 text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{deletingId === product.id ? 'Deleting...' : 'Delete Permanently'}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        );
+
+        if (filter === 'all') {
+          return (
+            <div className="space-y-8">
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold font-heading text-heading">
+                    Current Active Listings ({currentListed.length})
+                  </h2>
+                </div>
+                {currentListed.length > 0 ? (
+                  renderProductGrid(currentListed)
+                ) : (
+                  <p className="text-sm text-muted bg-surface border border-border rounded-xl p-4">
+                    No active listings right now.
+                  </p>
+                )}
+              </section>
+
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold font-heading text-heading">
+                    Deleted / Inactive Listings ({deletedListed.length})
+                  </h2>
+                </div>
+                {deletedListed.length > 0 ? (
+                  renderProductGrid(deletedListed)
+                ) : (
+                  <p className="text-sm text-muted bg-surface border border-border rounded-xl p-4">
+                    No deleted or inactive listings.
+                  </p>
+                )}
+              </section>
             </div>
-          ))}
-        </div>
-      )}
+          );
+        }
+
+        return renderProductGrid(displayedProducts);
+      })()}
     </div>
   );
 }

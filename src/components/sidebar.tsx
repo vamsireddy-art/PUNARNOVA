@@ -36,11 +36,10 @@ export function Sidebar() {
 
   const navItems: { label: string; href: string; icon: any; badge?: number }[] = isAdmin
     ? [
-        { label: 'Admin Console', href: '/admin', icon: ShieldCheck },
+        { label: 'Dashboard', href: '/', icon: LayoutDashboard },
+        { label: 'All Listings', href: '/listings', icon: Package },
         { label: 'Customer Orders', href: '/orders', icon: ClipboardList },
-        { label: 'Customer IDs', href: '/admin?tab=verifications', icon: UserCheck },
         { label: 'Customers', href: '/admin/customers', icon: Users },
-        { label: 'Explore Marketplace', href: '/buy', icon: Store },
         { label: 'Profile', href: '/profile', icon: User },
         { label: 'Settings', href: '/settings', icon: Settings },
       ]
@@ -139,11 +138,11 @@ export function Sidebar() {
           );
         })}
 
-        {/* Sustainability Quick Link */}
-        <div className="pt-3 mt-3 border-t border-border">
+        {/* Impact Ledger & Admin Console Section */}
+        <div className="pt-3 mt-3 border-t border-border space-y-1">
           <Link
             href="/sustainability"
-            title={collapsed ? 'Sustainability Impact' : undefined}
+            title={collapsed ? 'Impact Ledger' : undefined}
             className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
               pathname === '/sustainability'
                 ? 'bg-primary-soft text-primary font-semibold shadow-soft'
@@ -153,6 +152,20 @@ export function Sidebar() {
             <Leaf className="w-4 h-4 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110" />
             {!collapsed && <span className="truncate">Impact Ledger</span>}
           </Link>
+          {isAdmin && (
+            <Link
+              href="/admin"
+              title={collapsed ? 'Admin Console' : undefined}
+              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
+                pathname === '/admin'
+                  ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                  : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${pathname === '/admin' ? 'text-primary' : 'text-muted'}`} />
+              {!collapsed && <span className="truncate">Admin Console</span>}
+            </Link>
+          )}
         </div>
       </nav>
 

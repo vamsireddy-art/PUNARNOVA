@@ -4,6 +4,7 @@ import './globals.css';
 import 'leaflet/dist/leaflet.css';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AppShell } from '@/components/app-shell';
+import { AppStoreProvider } from '@/lib/store';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -59,7 +60,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background text-body antialiased selection:bg-primary selection:text-primary-foreground">
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <AppStoreProvider>
+            <AppShell>{children}</AppShell>
+          </AppStoreProvider>
         </ThemeProvider>
       </body>
     </html>

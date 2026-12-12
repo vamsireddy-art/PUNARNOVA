@@ -24,10 +24,18 @@ import { useAppStore } from '@/lib/store';
 import { OrderStatus, Order } from '@/types';
 
 export default function MyOrdersPage() {
-  const { orders, currentUser, updateOrderStatus } = useAppStore();
+  const { orders, currentUser, updateOrderStatus, isInitialized } = useAppStore();
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'created' | 'confirmed' | 'ready' | 'completed'>('all');
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+
+  if (!isInitialized) {
+    return (
+      <div className="max-w-4xl mx-auto py-16 text-center text-xs text-muted">
+        Loading orders...
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (

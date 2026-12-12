@@ -18,15 +18,14 @@ import {
   Sparkles,
   ArrowRight
 } from 'lucide-react';
-import { InstitutionType, User } from '@/types';
+import { InstitutionType } from '@/types';
 import { useAppStore } from '@/lib/store';
-import { registerAccount } from '@/lib/auth';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Modal } from '@/components/ui/modal';
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { setCurrentUser, allInstitutions, addCustomInstitution, selectedCampus } = useAppStore();
+  const { setCurrentUser, refreshStore, allInstitutions, selectedCampus } = useAppStore();
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -201,49 +200,35 @@ export default function SignUpPage() {
     setIsSubmitting(true);
 
     try {
-      // 1. Resolve institution
-      let targetInstitutionName = formData.institutionName;
-      let targetInstitutionId = 'inst-custom';
+      const targetInstitutionName =
+        formData.isCustomInstitution && formData.customInstitutionName.trim()
+          ? formData.customInstitutionName.trim()
+          : formData.institutionName;
 
-      if (formData.isCustomInstitution && formData.customInstitutionName.trim()) {
-        const added = addCustomInstitution(formData.customInstitutionName.trim(), formData.institutionType);
-        targetInstitutionName = added.name;
-        targetInstitutionId = added.id;
-      } else {
-        const found = allInstitutions.find((i) => i.name === formData.institutionName);
-        if (found) {
-          targetInstitutionId = found.id;
-        }
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: formData.fullName.trim(),
+          email: formData.email.trim().toLowerCase(),
+          mobileNumber: formData.mobileNumber.trim(),
+          password: formData.password,
+          institutionName: targetInstitutionName,
+          institutionType: formData.institutionType,
+          isCustomInstitution: formData.isCustomInstitution,
+          acceptTerms: formData.acceptTerms,
+          policyAcceptedVersion: '2026-12-v1',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.user) {
+        setErrorMessage(data.error || 'Registration failed. Please try again.');
+        setIsSubmitting(false);
+        return;
       }
 
-      // 2. Register account persistently in shared localStorage
-      const newUser: User = {
-        id: `user-${Date.now()}`,
-        email: formData.email.trim().toLowerCase(),
-        mobileNumber: formData.mobileNumber.trim(),
-        fullName: formData.fullName.trim(),
-        role: 'student',
-        isMobileVerified: true,
-        isEmailVerified: true,
-        verificationStatus: 'not_verified',
-        institutionId: targetInstitutionId,
-        institutionName: targetInstitutionName,
-        institutionType: formData.institutionType,
-        salesCount: 0,
-        purchasesCount: 0,
-        carbonSavedKg: 0,
-        moneySavedInr: 0,
-        policyAcceptedVersion: '2026-12-v1',
-        policyAcceptedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-
-      registerAccount(newUser, formData.password);
-
-      // 3. Set user in app state
-      setCurrentUser(newUser);
-
-      // Redirect to verification center to submit ID card for full seller privileges
+      setCurrentUser(data.user);
+      await refreshStore();
       router.push('/verification');
     } catch (err: any) {
       setErrorMessage(err.message || 'An error occurred during account creation.');

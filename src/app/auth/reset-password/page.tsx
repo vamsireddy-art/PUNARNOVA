@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
-import { resetAccountPassword } from '@/lib/auth';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 function ResetPasswordContent() {
@@ -96,16 +95,6 @@ function ResetPasswordContent() {
 
       if (!res.ok || !data.success) {
         setErrorMessage(data.error || 'Failed to reset password. Your link may have expired.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      const updateResult = resetAccountPassword(data.email || targetEmail, newPassword);
-      if (!updateResult.success) {
-        setErrorMessage(
-          updateResult.error ||
-            'Could not locate your account in this browser. Please ensure you open the reset link in the same browser where you registered.'
-        );
         setIsSubmitting(false);
         return;
       }

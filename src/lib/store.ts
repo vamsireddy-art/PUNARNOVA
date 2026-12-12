@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   User,
   Product,
@@ -15,63 +15,14 @@ import {
   Institution,
   ProductReport,
   EnvironmentalStats,
-  AchievementBadge
 } from '@/types';
-import { getRegisteredAccounts, updateRegisteredAccountVerification } from './auth';
-import { MOCK_USERS, MOCK_PRODUCTS, MOCK_INSTITUTIONS, MOCK_CATEGORIES } from './mock-data';
 
-const STORAGE_KEYS = {
-  USER: 'reuse_campus_current_user',
-  CAMPUS: 'reuse_campus_selected_campus',
-  PRODUCTS: 'reuse_campus_products',
-  CART: 'reuse_campus_cart',
-  WISHLIST: 'reuse_campus_wishlist',
-  ORDERS: 'reuse_campus_orders',
-  VERIFICATIONS: 'reuse_campus_verifications',
-  EXCHANGES: 'reuse_campus_exchanges',
-  CONVERSATIONS: 'reuse_campus_conversations',
-  NOTIFICATIONS: 'reuse_campus_notifications',
-  CUSTOM_INSTITUTIONS: 'reuse_campus_custom_institutions',
-  PRODUCT_REPORTS: 'reuse_campus_product_reports',
-};
-
-// Initial verification requests for admin review
-const INITIAL_VERIFICATIONS: VerificationRequest[] = [
-  {
-    id: 'verif-1',
-    userId: 'user-2',
-    userName: 'Priya Sharma',
-    userEmail: 'priya.sharma@du.ac.in',
-    institutionId: 'inst-3',
-    institutionName: 'University of Delhi (North Campus)',
-    documentType: 'student_id_card',
-    documentUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80',
-    verifiedLegalName: 'Priya Sharma',
-    nameMatchScore: 96.0,
-    status: 'verified',
-    submittedAt: '2026-11-18T14:20:00Z',
-    reviewedAt: '2026-11-18T15:00:00Z',
-  },
-  {
-    id: 'verif-2',
-    userId: 'user-3',
-    userName: 'Rohan Deshmukh',
-    userEmail: 'rohan.deshmukh@iitb.ac.in',
-    institutionId: 'inst-1',
-    institutionName: 'Indian Institute of Technology (IIT) Bombay',
-    documentType: 'student_id_card',
-    documentUrl: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?w=600&auto=format&fit=crop&q=80',
-    verifiedLegalName: 'Rohan Deshmukh',
-    nameMatchScore: 98.0,
-    status: 'verified',
-    submittedAt: '2026-11-19T09:10:00Z',
-    reviewedAt: '2026-11-19T10:00:00Z',
-  }
-];
+const UI_CAMPUS_PREF_KEY = 'punarnova_selected_campus_id';
 
 export function useAppStore() {
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
-  const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(MOCK_INSTITUTIONS[0]);
+  const [allInstitutions, setAllInstitutionsState] = useState<Institution[]>([]);
+  const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(null);
   const [customInstitutions, setCustomInstitutionsState] = useState<Institution[]>([]);
   const [products, setProductsState] = useState<Product[]>([]);
   const [cart, setCartState] = useState<CartItem[]>([]);
@@ -83,593 +34,558 @@ export function useAppStore() {
   const [notifications, setNotificationsState] = useState<NotificationItem[]>([]);
   const [productReports, setProductReportsState] = useState<ProductReport[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  // Load from localStorage on client mount
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
+  const refreshStore = useCallback(async () => {
     try {
-      const savedVerifications = localStorage.getItem(STORAGE_KEYS.VERIFICATIONS);
-      const parsedVerifs: VerificationRequest[] = savedVerifications ? JSON.parse(savedVerifications) : INITIAL_VERIFICATIONS;
-      setVerificationsState(parsedVerifs);
+      setSyncError(null);
+      const res = await fetch('/api/bootstrap', { cache: 'no-store' });
+      const data = await res.json();
 
-      const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
-      if (savedUser) {
-        let parsedUser: User = JSON.parse(savedUser);
-        // Automatically reconcile verification status: if verified submission exists, mark as verified
-        const hasApproved = parsedVerifs.some(
-          (v) =>
-            (v.userId === parsedUser.id || (parsedUser.email && v.userEmail?.toLowerCase() === parsedUser.email.toLowerCase())) &&
-            v.status === 'verified'
-        );
-        if (hasApproved && parsedUser.verificationStatus !== 'verified') {
-          parsedUser = {
-            ...parsedUser,
-            verificationStatus: 'verified',
-            isEmailVerified: true,
-            isMobileVerified: true,
-          };
-          localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(parsedUser));
-          updateRegisteredAccountVerification(parsedUser.id, parsedUser.email, 'verified');
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Database sync failed (${res.status})`);
+      }
+
+      const insts: Institution[] = data.institutions || [];
+      setAllInstitutionsState(insts);
+      setCurrentUserState(data.currentUser || null);
+      setProductsState(data.products || []);
+      setCartState(data.cart || []);
+      setWishlistState(data.wishlist || []);
+      setOrdersState(data.orders || []);
+      setNotificationsState(data.notifications || []);
+      setExchangesState(data.exchanges || []);
+      setVerificationsState(data.verifications || []);
+      setProductReportsState(data.productReports || []);
+
+      if (typeof window !== 'undefined' && insts.length > 0) {
+        const savedId = localStorage.getItem(UI_CAMPUS_PREF_KEY);
+        if (savedId === 'all') {
+          setSelectedCampusState(null);
+        } else if (savedId) {
+          const matched = insts.find((i) => i.id === savedId);
+          setSelectedCampusState(matched || insts[0]);
+        } else if (data.currentUser?.institutionId) {
+          const userInst = insts.find((i) => i.id === data.currentUser.institutionId);
+          setSelectedCampusState(userInst || insts[0]);
+        } else {
+          setSelectedCampusState(insts[0]);
         }
-        setCurrentUserState(parsedUser);
       }
-
-      const savedCampus = localStorage.getItem(STORAGE_KEYS.CAMPUS);
-      if (savedCampus) setSelectedCampusState(JSON.parse(savedCampus));
-
-      const savedCustomInstitutions = localStorage.getItem(STORAGE_KEYS.CUSTOM_INSTITUTIONS);
-      if (savedCustomInstitutions) setCustomInstitutionsState(JSON.parse(savedCustomInstitutions));
-
-      const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-      if (savedProducts) {
-        setProductsState(JSON.parse(savedProducts));
-      } else {
-        setProductsState(MOCK_PRODUCTS);
-        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(MOCK_PRODUCTS));
-      }
-
-      const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
-      if (savedCart) setCartState(JSON.parse(savedCart));
-
-      const savedWishlist = localStorage.getItem(STORAGE_KEYS.WISHLIST);
-      if (savedWishlist) setWishlistState(JSON.parse(savedWishlist));
-
-      const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
-      if (savedOrders) setOrdersState(JSON.parse(savedOrders));
-
-      const savedExchanges = localStorage.getItem(STORAGE_KEYS.EXCHANGES);
-      if (savedExchanges) setExchangesState(JSON.parse(savedExchanges));
-
-      const savedConversations = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-      if (savedConversations) setConversationsState(JSON.parse(savedConversations));
-
-      const savedNotifications = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
-      if (savedNotifications) setNotificationsState(JSON.parse(savedNotifications));
-
-      const savedReports = localStorage.getItem(STORAGE_KEYS.PRODUCT_REPORTS);
-      if (savedReports) setProductReportsState(JSON.parse(savedReports));
-    } catch (e) {
-      console.error('Error loading persisted store:', e);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to sync with Supabase database.';
+      console.error('[useAppStore.refreshStore]', msg);
+      setSyncError(msg);
     } finally {
       setIsInitialized(true);
     }
   }, []);
 
-  // Update Current User
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    refreshStore();
+  }, [refreshStore]);
+
   const setCurrentUser = (user: User | null) => {
     setCurrentUserState(user);
-    if (typeof window !== 'undefined') {
-      if (user) {
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.USER);
-      }
+  };
+
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network error on logout
     }
+    setCurrentUserState(null);
+    setCartState([]);
+    setWishlistState([]);
+    setOrdersState([]);
+    setNotificationsState([]);
+    setExchangesState([]);
+    setVerificationsState([]);
+    setProductReportsState([]);
+    await refreshStore();
   };
 
-  // Sign out user
-  const logout = () => {
-    setCurrentUser(null);
-  };
+  // Deprecated demo switcher kept for signature compatibility (no-op in production)
+  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => {};
 
-  // Deprecated demo switcher kept for clean signature compatibility
-  const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => { };
-
-  // Select Campus
   const setSelectedCampus = (campus: Institution | null) => {
     setSelectedCampusState(campus);
     if (typeof window !== 'undefined') {
-      if (campus) localStorage.setItem(STORAGE_KEYS.CAMPUS, JSON.stringify(campus));
-      else localStorage.removeItem(STORAGE_KEYS.CAMPUS);
+      localStorage.setItem(UI_CAMPUS_PREF_KEY, campus ? campus.id : 'all');
     }
   };
 
-  // All institutions = built-in + user-added
-  const allInstitutions: Institution[] = [...MOCK_INSTITUTIONS, ...customInstitutions];
-
-  // Add custom campus
-  const addCustomInstitution = (name: string, type: 'School' | 'College' | 'University', city?: string, state?: string): Institution => {
+  const addCustomInstitution = (
+    name: string,
+    type: Institution['type'],
+    city = 'Campus City',
+    state = 'India'
+  ) => {
     const newInst: Institution = {
-      id: `custom-inst-${Date.now()}`,
-      name: name.trim(),
+      id: `inst-pending-${Date.now()}`,
+      name,
       type,
-      code: name.trim().split(/\s+/).map(w => w[0]?.toUpperCase() || '').join('').slice(0, 6),
-      emailDomain: '',
-      city: city?.trim() || '',
-      state: state?.trim() || '',
+      code: name.slice(0, 6).toUpperCase(),
+      city,
+      state,
       country: 'India',
-      distanceKm: 0,
       isVerified: false,
       safeHandoverSpots: [
-        { id: `spot-${Date.now()}-1`, name: 'Main Campus Gate Security Office', landmark: 'Visitor Desk', timing: '9:00 AM - 6:00 PM', isOfficialCampusPoint: true },
-        { id: `spot-${Date.now()}-2`, name: 'Central Campus Library', landmark: 'Main Entrance Foyer', timing: '9:00 AM - 8:00 PM', isOfficialCampusPoint: true },
+        {
+          id: `spot-custom-${Date.now()}`,
+          name: 'Main Campus Gate / Library',
+          landmark: 'Campus Entrance',
+          timing: '9:00 AM - 6:00 PM',
+          isOfficialCampusPoint: false,
+        },
       ],
     };
-    const updated = [...customInstitutions, newInst];
-    setCustomInstitutionsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_INSTITUTIONS, JSON.stringify(updated));
-    }
+    setCustomInstitutionsState((prev) => [...prev, newInst]);
+    setAllInstitutionsState((prev) => [...prev, newInst]);
     return newInst;
   };
 
-  // Add Product (Sell flow)
-  const addProduct = (newProduct: Product) => {
-    const updated = [newProduct, ...products];
-    setProductsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(updated));
+  // Add Product to Supabase PostgreSQL
+  const addProduct = async (
+    productData: Omit<Product, 'id' | 'viewCount' | 'wishlistCount' | 'createdAt'>
+  ): Promise<{ success: boolean; product?: Product; error?: string }> => {
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(productData),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.product) {
+        const err = data.error || 'Failed to publish product to database.';
+        setSyncError(err);
+        return { success: false, error: err };
+      }
+
+      setProductsState((prev) => [data.product, ...prev]);
+      return { success: true, product: data.product };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Network error while saving product.';
+      setSyncError(message);
+      return { success: false, error: message };
     }
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Listing Published Successfully!',
-      message: `"${newProduct.title}" is now active in ${newProduct.institutionName}.`,
-      type: 'system',
-      linkUrl: `/product/${newProduct.id}`,
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  };
+
+  // Permanently delete product from Supabase PostgreSQL & Storage
+  const deleteProduct = async (
+    productId: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        const err = data.error || 'Failed to delete product.';
+        setSyncError(err);
+        return { success: false, error: err };
+      }
+
+      setProductsState((prev) => prev.filter((p) => p.id !== productId));
+      setCartState((prev) => prev.filter((c) => c.product.id !== productId));
+      setWishlistState((prev) => prev.filter((id) => id !== productId));
+      await refreshStore();
+      return { success: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Network error while deleting product.';
+      setSyncError(message);
+      return { success: false, error: message };
+    }
+  };
+
+  // Alias for backwards compatibility — executes actual DELETE
+  const delistProduct = deleteProduct;
+
+  // Cart Actions (synced to Supabase)
+  const addToCart = async (product: Product, quantity = 1) => {
+    const maxStock = Math.max(1, product.stock ?? 1);
+    setCartState((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        const nextQty = Math.min(existing.quantity + quantity, maxStock);
+        return prev.map((item) =>
+          item.product.id === product.id ? { ...item, quantity: nextQty } : item
+        );
+      }
+      return [...prev, { product, quantity: Math.min(Math.max(1, quantity), maxStock) }];
     });
-  };
 
-  // Add to Cart (enforces available stock limit, default 1 for second-hand items)
-  const addToCart = (product: Product, quantity = 1) => {
-    const maxStock = product.status === 'available' ? Math.max(1, product.stock ?? 1) : 0;
-    if (maxStock <= 0) return;
-
-    let updated: CartItem[];
-    const existingIndex = cart.findIndex((item) => item.product.id === product.id);
-    if (existingIndex > -1) {
-      updated = [...cart];
-      updated[existingIndex] = {
-        ...updated[existingIndex],
-        quantity: Math.min(updated[existingIndex].quantity + quantity, maxStock),
-      };
-    } else {
-      updated = [...cart, { product, quantity: Math.min(Math.max(1, quantity), maxStock) }];
-    }
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
+    if (currentUser) {
+      try {
+        const res = await fetch('/api/cart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: product.id, quantity }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setSyncError(data.error || 'Failed to sync cart with Supabase.');
+        }
+      } catch {
+        setSyncError('Network error syncing cart.');
+      }
     }
   };
 
-  // Remove from Cart
-  const removeFromCart = (productId: string) => {
-    const updated = cart.filter((item) => item.product.id !== productId);
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
+  const removeFromCart = async (productId: string) => {
+    setCartState((prev) => prev.filter((item) => item.product.id !== productId));
+    if (currentUser) {
+      await fetch(`/api/cart?productId=${encodeURIComponent(productId)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
     }
   };
 
-  // Update Cart Quantity (clamped to declared available stock)
-  const updateCartQuantity = (productId: string, quantity: number) => {
+  const updateCartQuantity = async (productId: string, quantity: number) => {
     if (quantity <= 0) {
-      removeFromCart(productId);
+      await removeFromCart(productId);
       return;
     }
-    const updated = cart.map((item) => {
-      if (item.product.id !== productId) return item;
-      const maxStock = item.product.status === 'available' ? Math.max(1, item.product.stock ?? 1) : 1;
-      return { ...item, quantity: Math.min(quantity, maxStock) };
-    });
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
+    setCartState((prev) =>
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const maxStock = Math.max(1, item.product.stock ?? 1);
+        return { ...item, quantity: Math.min(quantity, maxStock) };
+      })
+    );
+    if (currentUser) {
+      await fetch('/api/cart', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, quantity }),
+      }).catch(() => {});
     }
   };
 
-  // Clear Cart
-  const clearCart = () => {
+  const clearCart = async () => {
     setCartState([]);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEYS.CART);
+    if (currentUser) {
+      await fetch('/api/cart', { method: 'DELETE' }).catch(() => {});
     }
   };
 
-  // Toggle Wishlist
-  const toggleWishlist = (productId: string) => {
-    let updated: string[];
-    if (wishlist.includes(productId)) {
-      updated = wishlist.filter((id) => id !== productId);
-    } else {
-      updated = [...wishlist, productId];
-    }
-    setWishlistState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(updated));
+  // Wishlist Toggle (synced to Supabase)
+  const toggleWishlist = async (productId: string) => {
+    setWishlistState((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+    if (currentUser) {
+      try {
+        const res = await fetch('/api/wishlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setSyncError(data.error || 'Failed to sync wishlist.');
+        }
+      } catch {
+        setSyncError('Network error syncing wishlist.');
+      }
     }
   };
 
-  // Create Order (Checkout)
-  const createOrder = (orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>): Order => {
+  // Create Order (synced to Supabase PostgreSQL)
+  const createOrder = async (
+    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'> & { address?: Record<string, any> }
+  ): Promise<Order> => {
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(orderData),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.order) {
+      const err = data.error || 'Failed to persist order in database.';
+      setSyncError(err);
+      throw new Error(err);
+    }
+
     const newOrder: Order = {
       ...orderData,
-      id: `order-${Date.now()}`,
-      orderNumber: `PN-${Math.floor(100000 + Math.random() * 900000)}`,
-      createdAt: new Date().toISOString(),
-      pickupCode: `${Math.floor(1000 + Math.random() * 9000)}`,
+      id: data.order.id,
+      orderNumber: data.order.orderNumber,
+      pickupCode: data.order.pickupCode,
+      createdAt: data.order.createdAt,
     };
-    const updatedOrders = [newOrder, ...orders];
-    setOrdersState(updatedOrders);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updatedOrders));
-    }
 
-    // Mark purchased items as reserved/sold
-    const purchasedIds = orderData.items.map((i) => i.product.id);
-    const updatedProducts = products.map((p) =>
-      purchasedIds.includes(p.id) ? { ...p, status: 'sold' as const } : p
-    );
-    setProductsState(updatedProducts);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(updatedProducts));
-    }
-
-    clearCart();
-
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Order Confirmed!',
-      message: `Order #${newOrder.orderNumber} placed. Campus Handover Code: ${newOrder.pickupCode}.`,
-      type: 'order_update',
-      linkUrl: '/orders',
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    });
-
+    setOrdersState((prev) => [newOrder, ...prev]);
+    setCartState([]);
+    await refreshStore();
     return newOrder;
   };
 
-  // Update Order Status (Admin & Seller Handover Confirmation)
-  const updateOrderStatus = (orderId: string, status: OrderStatus, notes?: string) => {
+  // Update Order Status (synced to Supabase + Confirmation Email)
+  const updateOrderStatus = async (orderId: string, status: OrderStatus, notes?: string) => {
     const targetOrder = orders.find((o) => o.id === orderId);
-    const updatedOrders = orders.map((o) => {
-      if (o.id === orderId) {
-        return {
-          ...o,
-          orderStatus: status,
-        };
-      }
-      return o;
+    const res = await fetch('/api/orders', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, status, notes }),
     });
-    setOrdersState(updatedOrders);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updatedOrders));
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      setSyncError(errData.error || 'Failed to update order status.');
+      return;
     }
 
-    if (targetOrder) {
-      addNotification({
-        id: `notif-${Date.now()}`,
-        userId: targetOrder.buyerId,
-        title: `Order #${targetOrder.orderNumber} Status: ${status.replace(/_/g, ' ').toUpperCase()}`,
-        message: notes || `Your order status is now ${status.replace(/_/g, ' ')}.`,
-        type: 'order_update',
-        linkUrl: '/orders',
-        isRead: false,
-        createdAt: new Date().toISOString(),
+    setOrdersState((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status } : o))
+    );
+
+    if (
+      status === 'confirmed' &&
+      targetOrder &&
+      targetOrder.orderStatus !== 'confirmed' &&
+      targetOrder.buyerEmail
+    ) {
+      fetch('/api/orders/confirm-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: targetOrder.buyerEmail,
+          buyerName: targetOrder.buyerName,
+          orderNumber: targetOrder.orderNumber,
+          totalAmount: targetOrder.totalAmount,
+          pickupCode: targetOrder.pickupCode,
+          deliveryAddress: targetOrder.deliveryAddress,
+          fulfillmentType: targetOrder.fulfillmentType,
+          items: targetOrder.items.map((item) => ({
+            title: item.product.title,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          })),
+        }),
+      }).catch((err) => {
+        console.warn('[Order Confirmation Email] Dispatch error:', err);
       });
-
-      // Dispatch order confirmation email to the buyer when order is confirmed
-      if (status === 'confirmed' && targetOrder.orderStatus !== 'confirmed' && typeof window !== 'undefined') {
-        const accounts = getRegisteredAccounts();
-        const matchedAccount = accounts.find(
-          (acc) =>
-            acc.user.id === targetOrder.buyerId ||
-            (targetOrder.buyerName &&
-              acc.user.fullName.toLowerCase() === targetOrder.buyerName.toLowerCase())
-        );
-        const recipientEmail =
-          targetOrder.buyerEmail ||
-          matchedAccount?.user.email ||
-          (currentUser?.id === targetOrder.buyerId ? currentUser.email : undefined);
-
-        if (recipientEmail) {
-          fetch('/api/orders/confirm-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              toEmail: recipientEmail,
-              buyerName: targetOrder.buyerName,
-              orderNumber: targetOrder.orderNumber,
-              totalAmount: targetOrder.totalAmount,
-              pickupCode: targetOrder.pickupCode,
-              deliveryAddress: targetOrder.deliveryAddress,
-              fulfillmentType: targetOrder.fulfillmentType,
-              items: targetOrder.items.map((item) => ({
-                title: item.product.title,
-                quantity: item.quantity,
-                unitPrice: item.unitPrice,
-              })),
-            }),
-          })
-            .then(async (res) => {
-              if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                console.warn('[Order Confirmation Email] Failed:', err.error || res.status);
-              }
-            })
-            .catch((err) => {
-              console.warn('[Order Confirmation Email] Network error:', err);
-            });
-        }
-      }
     }
+
+    await refreshStore();
   };
 
   // Smart Swap: Propose Product Exchange
-  const proposeExchange = (exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>) => {
-    const newEx: ProductExchange = {
-      ...exchangeData,
-      id: `ex-${Date.now()}`,
-      status: 'proposed',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newEx, ...exchanges];
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
+  const proposeExchange = async (
+    exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>
+  ) => {
+    const res = await fetch('/api/exchanges', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetProductId: exchangeData.targetProduct.id,
+        offeredProductId: exchangeData.offeredProduct.id,
+        ownerId: exchangeData.ownerId,
+        notes: exchangeData.notes,
+        handoverSpot: exchangeData.handoverSpot,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      setSyncError(data.error || 'Failed to propose exchange.');
+      return null;
     }
 
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: exchangeData.ownerId,
-      title: 'New Book Swap Proposal!',
-      message: `${exchangeData.requesterName} proposed swapping "${exchangeData.offeredProduct.title}" for your "${exchangeData.targetProduct.title}".`,
-      type: 'exchange_request',
-      linkUrl: '/exchange',
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    });
-
-    return newEx;
+    await refreshStore();
+    return data.exchange;
   };
 
-  // Update Exchange Status (Accept, Complete, Decline, or Cancel)
-  const updateExchangeStatus = (exchangeId: string, status: ProductExchange['status']) => {
-    const updated = exchanges.map((ex) => {
-      if (ex.id === exchangeId) {
-        return {
-          ...ex,
-          status,
-          completedAt: status === 'completed' ? new Date().toISOString() : ex.completedAt,
-        };
-      }
-      return ex;
+  const updateExchangeStatus = async (
+    exchangeId: string,
+    status: ProductExchange['status']
+  ) => {
+    const res = await fetch('/api/exchanges', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exchangeId, status }),
     });
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to update exchange status.');
+      return;
     }
+    setExchangesState((prev) =>
+      prev.map((ex) =>
+        ex.id === exchangeId
+          ? {
+              ...ex,
+              status,
+              completedAt: status === 'completed' ? new Date().toISOString() : ex.completedAt,
+            }
+          : ex
+      )
+    );
   };
 
-  // Rate Completed Exchange
   const rateExchange = (exchangeId: string, rating: number, ratingComment?: string) => {
     const clampedRating = Math.min(5, Math.max(1, Math.round(rating)));
-    const updated = exchanges.map((ex) =>
-      ex.id === exchangeId
-        ? { ...ex, rating: clampedRating, ratingComment: ratingComment?.trim() || undefined }
-        : ex
+    setExchangesState((prev) =>
+      prev.map((ex) =>
+        ex.id === exchangeId
+          ? { ...ex, rating: clampedRating, ratingComment: ratingComment?.trim() || undefined }
+          : ex
+      )
     );
-    setExchangesState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.EXCHANGES, JSON.stringify(updated));
-    }
   };
 
-  // Product Reporting (Content Moderation)
-  const reportProduct = (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => {
-    const newReport: ProductReport = {
-      ...report,
-      id: `rep-${Date.now()}`,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newReport, ...productReports];
-    setProductReportsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.PRODUCT_REPORTS, JSON.stringify(updated));
-    }
-
-    addNotification({
-      id: `notif-${Date.now()}`,
-      userId: currentUser?.id || 'guest',
-      title: 'Listing Report Submitted',
-      message: `Thank you for keeping campus safe. Our moderator team is reviewing "${report.productTitle}".`,
-      type: 'system',
-      isRead: false,
-      createdAt: new Date().toISOString(),
+  const reportProduct = async (
+    report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>
+  ) => {
+    const res = await fetch('/api/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
     });
-  };
-
-  // User Blocking
-  const blockUser = (userIdToBlock: string) => {
-    if (!currentUser) return;
-    const currentBlocked = currentUser.blockedUserIds || [];
-    if (!currentBlocked.includes(userIdToBlock)) {
-      const updatedUser: User = {
-        ...currentUser,
-        blockedUserIds: [...currentBlocked, userIdToBlock],
-      };
-      setCurrentUser(updatedUser);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to submit report.');
+      return;
     }
+    await refreshStore();
   };
 
-  const unblockUser = (userIdToUnblock: string) => {
-    if (!currentUser) return;
-    const currentBlocked = currentUser.blockedUserIds || [];
-    const updatedUser: User = {
-      ...currentUser,
-      blockedUserIds: currentBlocked.filter(id => id !== userIdToUnblock),
-    };
-    setCurrentUser(updatedUser);
+  const blockUser = (conversationId: string) => {
+    setConversationsState((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, isBlocked: true, blockedBy: currentUser?.id } : c
+      )
+    );
   };
 
-  // Dynamic Environmental Calculation strictly from real completed transactions
+  const unblockUser = (conversationId: string) => {
+    setConversationsState((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, isBlocked: false, blockedBy: undefined } : c
+      )
+    );
+  };
+
+  // Transparent Environmental Stats derived strictly from completed orders & exchanges
   const environmentalStats: EnvironmentalStats = useMemo(() => {
-    // 1. Completed Orders
+    let totalItemsReused = 0;
+    let totalMoneySavedInr = 0;
+    let totalCo2AvoidedKg = 0;
+    let totalWaterSavedLiters = 0;
+    let paperSavedKg = 0;
+
     const completedOrders = orders.filter((o) => o.orderStatus === 'completed');
-    // 2. Completed Swaps
     const completedSwaps = exchanges.filter((e) => e.status === 'completed');
 
-    let totalItems = 0;
-    let moneySaved = 0;
-    let paperKg = 0;
-    let co2Kg = 0;
-    let waterL = 0;
-
-    // Process completed purchase orders
     completedOrders.forEach((order) => {
       order.items.forEach((item) => {
         const qty = item.quantity || 1;
-        totalItems += qty;
-        const orig = item.product.originalPrice || 500;
-        const sell = item.unitPrice || item.product.sellingPrice || 250;
-        moneySaved += Math.max(orig - sell, 0) * qty;
+        totalItemsReused += qty;
+        const orig = item.product.originalPrice || item.unitPrice;
+        totalMoneySavedInr += Math.max(0, orig - item.unitPrice) * qty;
 
-        // Life Cycle Assessment factors (EPN)
-        const isElectronics = item.product.categoryName === 'Calculators' || item.product.categoryName === 'Lab Equipment';
+        const isElectronics = ['Calculators', 'Lab Equipment'].includes(item.product.categoryName);
         if (isElectronics) {
-          co2Kg += 4.2 * qty; // Embodied electronics carbon
-          waterL += 12 * qty;
+          totalCo2AvoidedKg += 4.2 * qty;
+          totalWaterSavedLiters += 120 * qty;
         } else {
-          // Standard Academic Book: ~1.1 kg paper weight
-          const bookPaperWeight = 1.1;
-          paperKg += bookPaperWeight * qty;
-          co2Kg += (bookPaperWeight * 1.54) * qty; // 1.54 kg CO2 per kg virgin paper
-          waterL += (bookPaperWeight * 26.0) * qty; // 26L water per kg virgin paper
+          totalCo2AvoidedKg += 2.8 * qty;
+          totalWaterSavedLiters += 45 * qty;
+          paperSavedKg += 0.9 * qty;
         }
       });
     });
 
-    // Process completed peer swaps (both participants reuse 1 item)
-    completedSwaps.forEach(() => {
-      totalItems += 2;
-      moneySaved += 800; // Estimated 2 academic books saved
-      paperKg += 2.2;
-      co2Kg += 3.38;
-      waterL += 57.2;
+    completedSwaps.forEach((swap) => {
+      totalItemsReused += 2;
+      totalMoneySavedInr += swap.targetProduct?.originalPrice || 450;
+      totalCo2AvoidedKg += 5.6;
+      totalWaterSavedLiters += 90;
+      paperSavedKg += 1.8;
     });
 
     return {
-      totalItemsReused: totalItems,
-      totalMoneySavedInr: Math.round(moneySaved),
-      totalCo2AvoidedKg: Number(co2Kg.toFixed(1)),
-      totalWaterSavedLiters: Math.round(waterL),
-      treesEquivalentPreserved: Number((paperKg * 0.017).toFixed(2)),
-      paperSavedKg: Number(paperKg.toFixed(1)),
+      totalItemsReused,
+      totalMoneySavedInr,
+      totalCo2AvoidedKg: Number(totalCo2AvoidedKg.toFixed(1)),
+      totalWaterSavedLiters: Math.round(totalWaterSavedLiters),
+      treesEquivalentPreserved: Number((totalCo2AvoidedKg / 21.7).toFixed(2)),
+      paperSavedKg: Number(paperSavedKg.toFixed(1)),
       verifiedTransactionsCount: completedOrders.length + completedSwaps.length,
     };
   }, [orders, exchanges]);
 
-  // Submit Verification Request
-  const submitVerification = (req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>) => {
-    const autoVerified = req.nameMatchScore >= 80;
-    const finalStatus: VerificationStatus = autoVerified ? 'verified' : 'pending';
-
-    const newReq: VerificationRequest = {
-      ...req,
-      id: `verif-${Date.now()}`,
-      status: finalStatus,
-      submittedAt: new Date().toISOString(),
-    };
-    const updated = [newReq, ...verifications];
-    setVerificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.VERIFICATIONS, JSON.stringify(updated));
-    }
-
-    if (currentUser) {
-      const updatedUser: User = {
-        ...currentUser,
-        verificationStatus: finalStatus,
+  const submitVerification = async (
+    req: Omit<VerificationRequest, 'id' | 'status' | 'createdAt' | 'submittedAt'> & { submittedAt?: string }
+  ) => {
+    const res = await fetch('/api/verifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        documentType: req.documentType,
+        documentImageUrl: req.documentUrl,
         verifiedLegalName: req.verifiedLegalName,
-        isEmailVerified: true,
-        isMobileVerified: true,
-      };
-      setCurrentUser(updatedUser);
-      updateRegisteredAccountVerification(updatedUser.id, updatedUser.email, finalStatus);
-    }
-  };
-
-  // Review Verification (Admin)
-  const reviewVerification = (verifId: string, approve: boolean, reason?: string) => {
-    const finalStatus: VerificationStatus = approve ? 'verified' : 'rejected';
-    const target = verifications.find((v) => v.id === verifId);
-
-    const updated = verifications.map((v) => {
-      if (v.id === verifId) {
-        return {
-          ...v,
-          status: finalStatus,
-          rejectionReason: reason,
-          reviewedAt: new Date().toISOString(),
-        };
-      }
-      return v;
+        nameMatchScore: req.nameMatchScore,
+      }),
     });
-    setVerificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.VERIFICATIONS, JSON.stringify(updated));
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to submit verification.');
+      return;
     }
+    await refreshStore();
+  };
 
-    if (target) {
-      updateRegisteredAccountVerification(target.userId, target.userEmail, finalStatus);
-      if (
-        currentUser &&
-        (currentUser.id === target.userId ||
-          (currentUser.email && currentUser.email.toLowerCase() === target.userEmail.toLowerCase()))
-      ) {
-        setCurrentUser({
-          ...currentUser,
-          verificationStatus: finalStatus,
-        });
-      }
+  const reviewVerification = async (
+    verificationId: string,
+    statusOrApproved: 'verified' | 'rejected' | boolean,
+    rejectionReason?: string
+  ) => {
+    const status =
+      typeof statusOrApproved === 'boolean'
+        ? statusOrApproved
+          ? 'verified'
+          : 'rejected'
+        : statusOrApproved;
+    const res = await fetch('/api/verifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verificationId, status, rejectionReason }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to review verification.');
+      return;
+    }
+    await refreshStore();
+  };
+
+  const addNotification = (notif: NotificationItem) => {
+    setNotificationsState((prev) => [notif, ...prev]);
+  };
+
+  const markNotificationsAsRead = async () => {
+    setNotificationsState((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    if (currentUser) {
+      await fetch('/api/notifications', { method: 'PATCH' }).catch(() => {});
     }
   };
 
-  // Notifications
-  const addNotification = (item: NotificationItem) => {
-    const updated = [item, ...notifications];
-    setNotificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(updated));
-    }
-  };
-
-  const markNotificationsAsRead = () => {
-    const updated = notifications.map((n) => ({ ...n, isRead: true }));
-    setNotificationsState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(updated));
+  const deleteNotification = async (id: string) => {
+    setNotificationsState((prev) => prev.filter((n) => n.id !== id));
+    if (currentUser) {
+      await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
     }
   };
 
   return {
     isInitialized,
+    syncError,
+    refreshStore,
     currentUser,
     setCurrentUser,
     logout,
@@ -681,6 +597,8 @@ export function useAppStore() {
     addCustomInstitution,
     products,
     addProduct,
+    deleteProduct,
+    delistProduct,
     cart,
     addToCart,
     removeFromCart,
@@ -707,5 +625,6 @@ export function useAppStore() {
     notifications,
     addNotification,
     markNotificationsAsRead,
+    deleteNotification,
   };
 }

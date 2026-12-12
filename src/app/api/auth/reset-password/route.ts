@@ -39,6 +39,37 @@ export async function POST(request: Request) {
 
     await saveResetPassword(verification.email, newPassword);
 
+    // Sync new password directly to Supabase Auth so cross-device login works immediately
+    try {
+      const { getSupabaseAdmin } = await import('@/lib/supabase-admin');
+      const sb = getSupabaseAdmin();
+      const normalizedEmail = verification.email.trim().toLowerCase();
+      const { data: authList } = await sb.auth.admin.listUsers();
+      const authUser = authList?.users?.find(
+        (u) => u.email?.toLowerCase() === normalizedEmail
+      );
+      if (authUser) {
+        await sb.auth.admin.updateUserById(authUser.id, { password: newPassword });
+      } else {
+        const { data: dbUser } = await sb
+          .from('users')
+          .select('id, full_name')
+          .eq('email', normalizedEmail)
+          .maybeSingle();
+        if (dbUser) {
+          await sb.auth.admin.createUser({
+            id: dbUser.id,
+            email: normalizedEmail,
+            password: newPassword,
+            email_confirm: true,
+            user_metadata: { full_name: dbUser.full_name },
+          });
+        }
+      }
+    } catch (syncErr) {
+      console.error('[API /api/auth/reset-password] Supabase Auth sync failed:', syncErr);
+    }
+
     return NextResponse.json({
       success: true,
       email: verification.email,

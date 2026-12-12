@@ -215,7 +215,7 @@ export default function SellWizardPage() {
     setCurrentStep(1);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
     setStepError('');
@@ -231,6 +231,27 @@ export default function SellWizardPage() {
         setStepError('Each image must be smaller than 5 MB.');
         continue;
       }
+
+      if (currentUser) {
+        try {
+          const uploadBody = new FormData();
+          uploadBody.append('file', file);
+          uploadBody.append('bucket', 'product');
+          const res = await fetch('/api/upload', { method: 'POST', body: uploadBody });
+          const data = await res.json();
+          if (!res.ok || !data.success || !data.url) {
+            setStepError(data.error || 'Image upload to Supabase Storage failed.');
+            continue;
+          }
+          setImages((prev) => [...prev, data.url as string].slice(0, 5));
+          markStaleIfAnalyzed();
+          continue;
+        } catch {
+          setStepError('Network error while uploading image.');
+          continue;
+        }
+      }
+
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
@@ -357,7 +378,7 @@ export default function SellWizardPage() {
       (i) => i.id === currentUser?.institutionId || i.id === selectedCampus?.id
     ) || allInstitutions[0];
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (isDemoMode) {
       setStepError(
         'Demo Mode is active. Demo listings cannot be published — click "Exit Demo & Start Fresh" to list your own item.'
@@ -420,11 +441,15 @@ export default function SellWizardPage() {
       distanceKm: 0.5,
     };
 
-    addProduct(newProduct);
+    const result = await addProduct(newProduct);
+    if (!result.success || !result.product) {
+      setStepError(result.error || 'Failed to publish listing to Supabase.');
+      return;
+    }
     if (draftKey && typeof window !== 'undefined') {
       localStorage.removeItem(draftKey);
     }
-    router.push(`/product/${newProduct.id}`);
+    router.push(`/product/${result.product.id}`);
   };
 
   return (

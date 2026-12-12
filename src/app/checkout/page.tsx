@@ -196,7 +196,7 @@ export default function CheckoutPage() {
         addressData.pincode.trim(),
       ].filter(Boolean).join(', ');
 
-      const order = createOrder({
+      const order = await createOrder({
         buyerId: currentUser?.id || 'guest',
         buyerName: currentUser?.fullName || addressData.fullName,
         buyerEmail: currentUser?.email,
@@ -217,6 +217,7 @@ export default function CheckoutPage() {
         fulfillmentType,
         orderStatus: 'created',
         deliveryAddress: `${fullAddress} (Contact: ${addressData.phoneNumber})`,
+        address: addressData,
       });
 
       setConfirmedOrder(order);

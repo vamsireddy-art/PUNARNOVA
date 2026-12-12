@@ -15,7 +15,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
-import { updateUserAccount } from '@/lib/auth';
 import { InstitutionType } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,24 +56,30 @@ export default function ProfilePage() {
     );
   }
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const matchedInst = allInstitutions.find((i) => i.name === institutionName);
-    const updatedUser = {
-      ...currentUser,
-      fullName: fullName.trim() || currentUser.fullName,
-      mobileNumber: mobileNumber.trim(),
-      institutionName: institutionName.trim() || currentUser.institutionName,
-      institutionId: matchedInst?.id || currentUser.institutionId,
-      institutionType,
-      bio: bio.trim(),
-    };
-
-    setCurrentUser(updatedUser);
-    updateUserAccount(updatedUser);
-    setIsEditing(false);
-    setToastMsg('Profile updated successfully.');
-    setTimeout(() => setToastMsg(''), 3000);
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim() || currentUser.fullName,
+          mobileNumber: mobileNumber.trim(),
+          bio: bio.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.user) {
+        setToastMsg(data.error || 'Failed to save profile to database.');
+        return;
+      }
+      setCurrentUser(data.user);
+      setIsEditing(false);
+      setToastMsg('Profile synced to database.');
+      setTimeout(() => setToastMsg(''), 3000);
+    } catch {
+      setToastMsg('Network error while saving profile.');
+    }
   };
 
   return (

@@ -68,11 +68,10 @@ export function ProductCard({ product }: ProductCardProps) {
             e.stopPropagation();
             toggleWishlist(product.id);
           }}
-          className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md transition-colors shadow-xs border border-border/60 ${
-            isWishlisted
-              ? 'bg-surface text-error'
-              : 'bg-surface/90 text-muted hover:text-error hover:bg-surface'
-          }`}
+          className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md transition-colors shadow-xs border border-border/60 ${isWishlisted
+            ? 'bg-surface text-error'
+            : 'bg-surface/90 text-muted hover:text-error hover:bg-surface'
+            }`}
           title={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
         >

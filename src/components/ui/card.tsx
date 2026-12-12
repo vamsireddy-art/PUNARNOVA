@@ -24,14 +24,14 @@ export function StatsCard({
   return (
     <div
       className={cn(
-        'bg-surface border border-border rounded-2xl p-5 shadow-soft hover:border-accent-sage transition-all duration-200',
+        'group bg-surface border border-border rounded-2xl p-5 shadow-soft hover:border-accent-sage hover:-translate-y-1 hover:shadow-md transition-all duration-200 ease-out',
         className
       )}
     >
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs font-medium text-muted">{label}</span>
         {icon && (
-          <div className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110">
             {icon}
           </div>
         )}

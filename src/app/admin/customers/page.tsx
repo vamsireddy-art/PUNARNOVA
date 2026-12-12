@@ -18,7 +18,7 @@ import { User, UserRole, VerificationStatus } from '@/types';
 import { Toast } from '@/components/ui/toast';
 
 export default function AdminCustomersPage() {
-  const { currentUser, refreshStore } = useAppStore();
+  const { currentUser, isInitialized, refreshStore } = useAppStore();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,6 +45,14 @@ export default function AdminCustomersPage() {
       setLoading(false);
     }
   }, [currentUser?.role, loadUsers]);
+
+  if (!isInitialized) {
+    return (
+      <div className="max-w-6xl mx-auto py-16 text-center text-xs text-muted">
+        Loading admin session...
+      </div>
+    );
+  }
 
   if (!currentUser || currentUser.role !== 'admin') {
     return (

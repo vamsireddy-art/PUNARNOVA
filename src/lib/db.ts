@@ -110,35 +110,8 @@ function getDbFilePath(): string {
 }
 
 function createInitialDbState(): LocalDatabaseState {
-  const seedAccounts: DbAccountRecord[] = [];
-  const addedEmails = new Set<string>();
-
-  for (const acc of SEED_TEST_ACCOUNTS) {
-    const email = acc.user.email.toLowerCase();
-    if (!addedEmails.has(email)) {
-      addedEmails.add(email);
-      seedAccounts.push({
-        user: { ...acc.user },
-        passwordHash: hashPasswordSalted(acc.password),
-      });
-    }
-  }
-
-  for (const u of MOCK_USERS) {
-    const email = u.email.toLowerCase();
-    if (!addedEmails.has(email)) {
-      addedEmails.add(email);
-      seedAccounts.push({
-        user: { ...u },
-        passwordHash: hashPasswordSalted(
-          email === DEFAULT_ADMIN.user.email.toLowerCase() ? DEFAULT_ADMIN.password : 'Vamsi@1234'
-        ),
-      });
-    }
-  }
-
   return {
-    accounts: seedAccounts,
+    accounts: [],
     institutions: [...MOCK_INSTITUTIONS],
     products: [],
     orders: [],
@@ -166,15 +139,9 @@ function readLocalDb(): LocalDatabaseState {
       const base = createInitialDbState();
 
       const existingAccounts = Array.isArray(parsed.accounts) ? parsed.accounts : [];
-      const mergedAccounts = [...existingAccounts];
-      for (const seedAcc of base.accounts) {
-        if (!mergedAccounts.some((a) => a.user.email.toLowerCase() === seedAcc.user.email.toLowerCase())) {
-          mergedAccounts.push(seedAcc);
-        }
-      }
 
       const state: LocalDatabaseState = {
-        accounts: mergedAccounts,
+        accounts: existingAccounts,
         institutions:
           Array.isArray(parsed.institutions) && parsed.institutions.length > 0
             ? parsed.institutions
@@ -284,12 +251,7 @@ async function syncToSupabase(
 ): Promise<void> {
   const admin = getSupabaseAdmin();
   if (!admin) return;
-  try {
-    await ensureSupabaseSeeded();
-    await task(admin);
-  } catch (err) {
-    console.warn('[Supabase Sync Error]', err instanceof Error ? err.message : err);
-  }
+  await task(admin);
 }
 
 async function upsertProductInSupabase(
@@ -448,7 +410,6 @@ export async function getDbHealthStatus(): Promise<{
   if (configured) {
     const admin = getSupabaseAdmin();
     if (admin) {
-      await ensureSupabaseSeeded();
       const { error } = await admin.from('products').select('id', { count: 'exact' }).limit(1);
       if (!error) {
         reachable = true;
@@ -498,7 +459,8 @@ export async function getDbHealthStatus(): Promise<{
 
 export async function findDbUserById(userId: string): Promise<User | null> {
   const db = readLocalDb();
-  return db.accounts.find((a) => a.user.id === userId)?.user || null;
+  const targetUuid = toUuid(userId);
+  return db.accounts.find((a) => a.user.id === userId || toUuid(a.user.id) === targetUuid)?.user || null;
 }
 
 export async function authenticateDbUser(identifier: string, password: string): Promise<User | null> {
@@ -566,25 +528,36 @@ export async function registerDbUser(input: {
   institutionType?: InstitutionType;
   policyAcceptedVersion?: string;
 }): Promise<{ user?: User; error?: string }> {
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   const email = input.email.trim().toLowerCase();
+  const mobile = input.mobileNumber.trim();
 
   if (db.accounts.some((a) => a.user.email.toLowerCase() === email)) {
     return { error: 'An account with this email already exists. Please sign in instead.' };
   }
+  if (mobile && db.accounts.some((a) => a.user.mobileNumber && a.user.mobileNumber === mobile)) {
+    return { error: 'An account with this mobile number already exists.' };
+  }
+
+  const matchedInst = db.institutions.find(
+    (i) =>
+      i.id === input.institutionId ||
+      (input.institutionName && i.name.toLowerCase() === input.institutionName.trim().toLowerCase())
+  );
 
   const newUser: User = {
     id: randomUUID(),
     email,
-    mobileNumber: input.mobileNumber.trim(),
+    mobileNumber: mobile,
     fullName: input.fullName.trim(),
     role: 'student',
     isMobileVerified: true,
     isEmailVerified: true,
     verificationStatus: 'not_verified',
-    institutionId: input.institutionId || 'inst-aditya',
-    institutionName: input.institutionName || 'Aditya University (Surampalem)',
-    institutionType: input.institutionType || 'University',
+    institutionId: matchedInst?.id,
+    institutionName: matchedInst?.name || input.institutionName || 'Aditya University (Surampalem)',
+    institutionType: matchedInst?.type || input.institutionType || 'University',
     salesCount: 0,
     purchasesCount: 0,
     carbonSavedKg: 0,
@@ -594,32 +567,30 @@ export async function registerDbUser(input: {
     createdAt: new Date().toISOString(),
   };
 
+  const admin = getSupabaseAdmin();
+  if (admin) {
+    const { error: sbErr } = await admin.from('users').insert({
+      id: newUser.id,
+      email: newUser.email,
+      mobile_number: newUser.mobileNumber || `mob-${Date.now()}`,
+      full_name: newUser.fullName,
+      institution_id: matchedInst ? toUuid(matchedInst.id) : null,
+      role: newUser.role,
+      is_mobile_verified: newUser.isMobileVerified,
+      is_email_verified: newUser.isEmailVerified,
+      seller_verification_status: newUser.verificationStatus,
+    });
+    if (sbErr) {
+      return { error: `Database registration failed: ${sbErr.message}` };
+    }
+  }
+
   const passwordHash = hashPasswordSalted(input.password);
   db.accounts.push({ user: newUser, passwordHash });
   writeLocalDb(db);
 
   // Also save password hash to Supabase Storage for cross-instance auth
   await saveResetPassword(email, input.password).catch(() => {});
-
-  await syncToSupabase(async (admin) => {
-    sbCheck(
-      await admin.from('users').upsert(
-        {
-          id: toUuid(newUser.id),
-          email: newUser.email,
-          mobile_number: newUser.mobileNumber || `mob-${Date.now()}`,
-          full_name: newUser.fullName,
-          institution_id: newUser.institutionId ? toUuid(newUser.institutionId) : null,
-          role: newUser.role,
-          is_mobile_verified: newUser.isMobileVerified,
-          is_email_verified: newUser.isEmailVerified,
-          seller_verification_status: newUser.verificationStatus,
-        },
-        { onConflict: 'email' }
-      ),
-      'users register'
-    );
-  });
 
   return { user: newUser };
 }
@@ -932,12 +903,6 @@ export async function createDbInstitution(input: {
 async function loadLiveStateFromSupabase(): Promise<void> {
   const admin = getSupabaseAdmin();
   if (!admin) return;
-  const now = Date.now();
-  if (globalThis.__punarnovaLastHydrateMs && now - globalThis.__punarnovaLastHydrateMs < 500) {
-    return;
-  }
-  globalThis.__punarnovaLastHydrateMs = now;
-  await ensureSupabaseSeeded();
 
   const db = readLocalDb();
 
@@ -2274,7 +2239,7 @@ export async function getDbBootstrapSnapshot(sessionUserId?: string): Promise<{
   await loadLiveStateFromSupabase();
   const db = readLocalDb();
   const currentUser = sessionUserId
-    ? db.accounts.find((a) => a.user.id === sessionUserId)?.user || null
+    ? db.accounts.find((a) => a.user.id === sessionUserId || toUuid(a.user.id) === toUuid(sessionUserId))?.user || null
     : null;
 
   const orders = await listDbOrdersForUser(currentUser);

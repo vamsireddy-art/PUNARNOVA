@@ -37,9 +37,10 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const productId = params?.id as string;
 
-  const { products, currentUser, addToCart, delistProduct, wishlist, toggleWishlist, allInstitutions } = useAppStore();
+  const { products, orders, currentUser, addToCart, delistProduct, wishlist, toggleWishlist, allInstitutions } = useAppStore();
   const product = products.find((p) => p.id === productId);
   const isOwner = Boolean(currentUser && product && currentUser.id === product.sellerId);
+  const isAdmin = currentUser?.role === 'admin';
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -313,7 +314,62 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Action Buttons */}
-          {isOwner ? (
+          {isAdmin ? (
+            <div className="space-y-4 pt-1">
+              <div className="bg-surface border border-border rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                    Admin Listing Overview
+                  </span>
+                  <Badge variant={product.status === 'available' ? 'success' : 'warning'}>
+                    {product.status}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="p-2.5 rounded-xl bg-surface-secondary/70 border border-border">
+                    <p className="text-[11px] text-muted">Creator / Owner</p>
+                    <p className="text-xs font-semibold text-heading truncate mt-0.5">{product.sellerName}</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-surface-secondary/70 border border-border">
+                    <p className="text-[11px] text-muted">Units Sold</p>
+                    <p className="text-sm font-bold text-heading mt-0.5">
+                      {orders
+                        .filter((o) => o.orderStatus !== 'cancelled')
+                        .reduce(
+                          (sum, o) =>
+                            sum +
+                            o.items
+                              .filter((item) => item.product.id === product.id)
+                              .reduce((itemSum, item) => itemSum + item.quantity, 0),
+                          0
+                        )}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-surface-secondary/70 border border-border">
+                    <p className="text-[11px] text-muted">Quantity Left</p>
+                    <p className="text-sm font-bold text-heading mt-0.5">{product.stock ?? (product.status === 'available' ? 1 : 0)}</p>
+                  </div>
+                </div>
+              </div>
+              <Button
+                variant="danger"
+                size="lg"
+                className="w-full"
+                disabled={product.status === 'delisted'}
+                onClick={async () => {
+                  if (confirm(`Are you sure you want to delete "${product.title}"?`)) {
+                    const ok = await delistProduct(product.id);
+                    if (ok) {
+                      router.push('/listings');
+                    }
+                  }
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{product.status === 'delisted' ? 'Listing Removed' : 'Delete Listing'}</span>
+              </Button>
+            </div>
+          ) : isOwner ? (
             <div className="flex flex-col sm:flex-row gap-3 pt-1">
               <Button
                 variant="danger"

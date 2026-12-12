@@ -129,7 +129,7 @@ function createInitialDbState(): LocalDatabaseState {
       seedAccounts.push({
         user: { ...u },
         passwordHash: hashPasswordSalted(
-          email === DEFAULT_ADMIN.user.email.toLowerCase() ? DEFAULT_ADMIN.password : 'Student@2026'
+          email === DEFAULT_ADMIN.user.email.toLowerCase() ? DEFAULT_ADMIN.password : 'Vamsi@1234'
         ),
       });
     }

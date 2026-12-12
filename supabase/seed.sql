@@ -15,8 +15,8 @@ ON CONFLICT (code) DO NOTHING;
 INSERT INTO users (id, email, mobile_number, full_name, avatar_url, institution_id, role, is_mobile_verified, is_email_verified, seller_verification_status, bio, total_sales_count, total_purchases_count, carbon_saved_kg, money_saved_inr)
 VALUES
   ('22222222-2222-4222-8222-222222222200', 'admin@punarnova.in', '+91 99999 88888', 'System Administrator', NULL, '11111111-1111-4111-8111-111111111101', 'admin', TRUE, TRUE, 'verified', 'Platform Administrator & Compliance Moderator', 0, 0, 0.00, 0.00),
-  ('22222222-2222-4222-8222-222222222201', 'karri.student@aditya.ac.in', '+91 98765 43210', 'Karri Mohan Vamsi Reddy', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80', '11111111-1111-4111-8111-111111111101', 'student', TRUE, TRUE, 'verified', 'Computer Science Scholar @ Aditya University.', 14, 8, 38.60, 9600.00),
-  ('22222222-2222-4222-8222-222222222204', 'ananya.verma@iitb.ac.in', '+91 98111 22334', 'Ananya Verma', 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80', '11111111-1111-4111-8111-111111111102', 'student', TRUE, TRUE, 'pending', 'Computer Science sophomore @ IIT Bombay.', 1, 2, 4.50, 1450.00)
+  ('22222222-2222-4222-8222-222222222201', 'mohanvamsireddykarri@gmail.com', '+91 98765 43210', 'Karri Mohan Vamsi Reddy', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80', '11111111-1111-4111-8111-111111111101', 'student', TRUE, TRUE, 'verified', 'Computer Science Scholar @ Aditya University.', 14, 8, 38.60, 9600.00),
+  ('22222222-2222-4222-8222-222222222204', 'ananya@gmail.com', '+91 98111 22334', 'Ananya Verma', 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80', '11111111-1111-4111-8111-111111111102', 'student', TRUE, TRUE, 'pending', 'Computer Science sophomore @ IIT Bombay.', 1, 2, 4.50, 1450.00)
 ON CONFLICT (email) DO NOTHING;
 
 -- 3. Student Verification Requests (including 1 Pending for Admin Review)

@@ -242,7 +242,7 @@ export const MOCK_USERS: User[] = [
   },
   {
     id: 'user-1',
-    email: 'karri.student@aditya.ac.in',
+    email: 'mohanvamsireddykarri@gmail.com',
     mobileNumber: '+91 98765 43210',
     fullName: 'Karri Mohan Vamsi Reddy',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
@@ -324,7 +324,7 @@ export const MOCK_USERS: User[] = [
   },
   {
     id: 'user-4',
-    email: 'ananya.verma@iitb.ac.in',
+    email: 'ananya@gmail.com',
     mobileNumber: '+91 98111 22334',
     fullName: 'Ananya Verma',
     avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
@@ -705,7 +705,7 @@ export const MOCK_VERIFICATIONS: VerificationRequest[] = [
     id: 'verif-3',
     userId: 'user-4',
     userName: 'Ananya Verma',
-    userEmail: 'ananya.verma@iitb.ac.in',
+    userEmail: 'ananya@gmail.com',
     institutionId: 'inst-1',
     institutionName: 'Indian Institute of Technology (IIT) Bombay',
     documentType: 'student_id_card',
@@ -723,7 +723,7 @@ export const MOCK_ORDERS: Order[] = [
     orderNumber: 'PN-482190',
     buyerId: 'user-1',
     buyerName: 'Karri Mohan Vamsi Reddy',
-    buyerEmail: 'karri.student@aditya.ac.in',
+    buyerEmail: 'mohanvamsireddykarri@gmail.com',
     sellerId: 'user-3',
     sellerName: 'Rohan Deshmukh',
     sellerEmail: 'rohan.deshmukh@iitb.ac.in',
@@ -753,10 +753,10 @@ export const MOCK_ORDERS: Order[] = [
     orderNumber: 'PN-519044',
     buyerId: 'user-4',
     buyerName: 'Ananya Verma',
-    buyerEmail: 'ananya.verma@iitb.ac.in',
+    buyerEmail: 'ananya@gmail.com',
     sellerId: 'user-1',
     sellerName: 'Karri Mohan Vamsi Reddy',
-    sellerEmail: 'karri.student@aditya.ac.in',
+    sellerEmail: 'mohanvamsireddykarri@gmail.com',
     items: [
       {
         product: MOCK_PRODUCTS[3], // Mini Drafter
@@ -783,7 +783,7 @@ export const MOCK_ORDERS: Order[] = [
     orderNumber: 'PN-309812',
     buyerId: 'user-1',
     buyerName: 'Karri Mohan Vamsi Reddy',
-    buyerEmail: 'karri.student@aditya.ac.in',
+    buyerEmail: 'mohanvamsireddykarri@gmail.com',
     sellerId: 'user-2',
     sellerName: 'Priya Sharma',
     sellerEmail: 'priya.sharma@du.ac.in',

@@ -138,12 +138,12 @@ function createInitialDbState(): LocalDatabaseState {
   return {
     accounts: seedAccounts,
     institutions: [...MOCK_INSTITUTIONS],
-    products: [...MOCK_PRODUCTS],
-    orders: [...MOCK_ORDERS],
-    verifications: [...MOCK_VERIFICATIONS],
-    exchanges: [...MOCK_EXCHANGES],
-    productReports: [...MOCK_PRODUCT_REPORTS],
-    notifications: [...MOCK_NOTIFICATIONS],
+    products: [],
+    orders: [],
+    verifications: [],
+    exchanges: [],
+    productReports: [],
+    notifications: [],
     wishlists: {},
     conversations: [],
     messages: {},
@@ -267,76 +267,6 @@ async function ensureSupabaseSeeded(): Promise<void> {
           money_saved_inr: acc.user.moneySavedInr || 0,
         }));
         sbCheck(await admin.from('users').upsert(userRows, { onConflict: 'id' }), 'users upsert');
-
-        // 4. Seed Products & Images if Supabase products table is currently empty
-        const { count: prodCount } = await admin.from('products').select('id', { count: 'exact' }).limit(1);
-        if ((prodCount ?? 0) === 0 && db.products.length > 0) {
-          for (const p of db.products) {
-            await upsertProductInSupabase(admin, p);
-          }
-        }
-
-        // 5. Seed Verifications if empty
-        const { count: verifCount } = await admin.from('user_verifications').select('id', { count: 'exact' }).limit(1);
-        if ((verifCount ?? 0) === 0 && db.verifications.length > 0) {
-          const verifRows = db.verifications.map((v) => ({
-            id: toUuid(v.id),
-            user_id: toUuid(v.userId),
-            document_type: v.documentType,
-            document_url_encrypted: v.documentUrl,
-            verified_legal_name: v.verifiedLegalName,
-            name_match_score: v.nameMatchScore,
-            status: v.status,
-            rejection_reason: v.rejectionReason || null,
-            reviewed_at: v.reviewedAt || null,
-          }));
-          sbCheck(await admin.from('user_verifications').upsert(verifRows, { onConflict: 'id' }), 'verifications upsert');
-        }
-
-        // 6. Seed Orders if empty
-        const { count: ordCount } = await admin.from('orders').select('id', { count: 'exact' }).limit(1);
-        if ((ordCount ?? 0) === 0 && db.orders.length > 0) {
-          for (const ord of db.orders) {
-            await insertOrderInSupabase(admin, ord);
-          }
-        }
-
-        // 7. Seed Exchanges if empty
-        const { count: exCount } = await admin.from('product_exchanges').select('id', { count: 'exact' }).limit(1);
-        if ((exCount ?? 0) === 0 && db.exchanges.length > 0) {
-          for (const ex of db.exchanges) {
-            await insertExchangeInSupabase(admin, ex);
-          }
-        }
-
-        // 8. Seed Reports if empty
-        const { count: repCount } = await admin.from('product_reports').select('id', { count: 'exact' }).limit(1);
-        if ((repCount ?? 0) === 0 && db.productReports.length > 0) {
-          const repRows = db.productReports.map((r) => ({
-            id: toUuid(r.id),
-            product_id: toUuid(r.productId),
-            reporter_id: toUuid(r.reporterId),
-            reason: r.reason,
-            details: r.description,
-            status: r.status === 'resolved' ? 'action_taken' : r.status,
-          }));
-          sbCheck(await admin.from('product_reports').upsert(repRows, { onConflict: 'id' }), 'reports upsert');
-        }
-
-        // 9. Seed Notifications if empty
-        const { count: notifCount } = await admin.from('notifications').select('id', { count: 'exact' }).limit(1);
-        if ((notifCount ?? 0) === 0 && db.notifications.length > 0) {
-          const notifRows = db.notifications.map((n) => ({
-            id: toUuid(n.id),
-            user_id: toUuid(n.userId),
-            title: n.title,
-            message: n.message,
-            type: n.type === 'reward_unlocked' ? 'system' : n.type,
-            link_url: n.linkUrl || null,
-            is_read: n.isRead,
-          }));
-          sbCheck(await admin.from('notifications').upsert(notifRows, { onConflict: 'id' }), 'notifications upsert');
-        }
       } catch (err) {
         console.warn('[Supabase Seed Warning]', err instanceof Error ? err.message : err);
         globalThis.__punarnovaSupabaseSeedPromise = undefined;

@@ -61,6 +61,8 @@ declare global {
   var __punarnovaDbState: LocalDatabaseState | undefined;
   // eslint-disable-next-line no-var
   var __punarnovaSupabaseSeedPromise: Promise<void> | undefined;
+  // eslint-disable-next-line no-var
+  var __punarnovaLastHydrateMs: number | undefined;
 }
 
 const KNOWN_UUID_MAP: Record<string, string> = {
@@ -500,7 +502,7 @@ export async function findDbUserById(userId: string): Promise<User | null> {
 }
 
 export async function authenticateDbUser(identifier: string, password: string): Promise<User | null> {
-  await ensureSupabaseSeeded();
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   const cleanId = identifier.trim().toLowerCase();
   const cleanDigits = cleanId.replace(/\D/g, '');
@@ -685,7 +687,7 @@ export async function updateDbUserProfile(
 }
 
 export async function listDbAllUsersForAdmin(): Promise<User[]> {
-  await ensureSupabaseSeeded();
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   return db.accounts.map((a) => a.user);
 }
@@ -851,7 +853,7 @@ export async function adminDeleteDbUser(targetUserId: string): Promise<boolean> 
 // ---------------------------------------------------------------------------
 
 export async function listDbInstitutions(): Promise<Institution[]> {
-  await ensureSupabaseSeeded();
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   return db.institutions;
 }
@@ -927,12 +929,289 @@ export async function createDbInstitution(input: {
   return newInst;
 }
 
+async function loadLiveStateFromSupabase(): Promise<void> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  const now = Date.now();
+  if (globalThis.__punarnovaLastHydrateMs && now - globalThis.__punarnovaLastHydrateMs < 500) {
+    return;
+  }
+  globalThis.__punarnovaLastHydrateMs = now;
+  await ensureSupabaseSeeded();
+
+  const db = readLocalDb();
+
+  const [
+    usersRes,
+    instRes,
+    prodRes,
+    imgRes,
+    ordRes,
+    ordItemRes,
+    verifRes,
+    exRes,
+    repRes,
+    notifRes,
+  ] = await Promise.all([
+    admin.from('users').select('*'),
+    admin.from('institutions').select('*'),
+    admin.from('products').select('*').order('created_at', { ascending: false }),
+    admin.from('product_images').select('*').order('display_order', { ascending: true }),
+    admin.from('orders').select('*').order('created_at', { ascending: false }),
+    admin.from('order_items').select('*'),
+    admin.from('user_verifications').select('*').order('created_at', { ascending: false }),
+    admin.from('product_exchanges').select('*').order('created_at', { ascending: false }),
+    admin.from('product_reports').select('*').order('created_at', { ascending: false }),
+    admin.from('notifications').select('*').order('created_at', { ascending: false }),
+  ]);
+
+  if (instRes.data && instRes.data.length > 0) {
+    const existingById = new Map(db.institutions.map((i) => [toUuid(i.id), i]));
+    db.institutions = instRes.data.map((row: any) => {
+      const prev = existingById.get(row.id);
+      return {
+        id: prev?.id || row.id,
+        name: row.name,
+        type: row.type,
+        code: row.code || '',
+        emailDomain: row.email_domain || undefined,
+        city: row.city || '',
+        state: row.state || '',
+        country: row.country || 'India',
+        distanceKm: prev?.distanceKm ?? 0.5,
+        isVerified: Boolean(row.is_verified),
+        safeHandoverSpots: prev?.safeHandoverSpots || [],
+      };
+    });
+  }
+
+  if (usersRes.data) {
+    const existingPwByEmail = new Map(
+      db.accounts.map((a) => [a.user.email.toLowerCase(), a.passwordHash])
+    );
+    const existingIdByUuid = new Map(
+      db.accounts.map((a) => [toUuid(a.user.id), a.user.id])
+    );
+    db.accounts = usersRes.data.map((row: any) => {
+      const email = String(row.email || '').toLowerCase();
+      const inst = db.institutions.find((i) => toUuid(i.id) === row.institution_id);
+      const user: User = {
+        id: existingIdByUuid.get(row.id) || row.id,
+        email,
+        mobileNumber: row.mobile_number || '',
+        fullName: row.full_name || 'Student',
+        avatarUrl: row.avatar_url || undefined,
+        institutionId: inst?.id || row.institution_id || undefined,
+        institutionName: inst?.name,
+        institutionType: inst?.type,
+        role: row.role || 'student',
+        isMobileVerified: Boolean(row.is_mobile_verified),
+        isEmailVerified: Boolean(row.is_email_verified),
+        verificationStatus: row.seller_verification_status || 'not_verified',
+        bio: row.bio || undefined,
+        salesCount: Number(row.total_sales_count || 0),
+        purchasesCount: Number(row.total_purchases_count || 0),
+        carbonSavedKg: Number(row.carbon_saved_kg || 0),
+        moneySavedInr: Number(row.money_saved_inr || 0),
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+      const fallbackPw =
+        email === DEFAULT_ADMIN.user.email.toLowerCase() ? DEFAULT_ADMIN.password : 'Vamsi@1234';
+      return {
+        user,
+        passwordHash: existingPwByEmail.get(email) || hashPasswordSalted(fallbackPw),
+      };
+    });
+  }
+
+  const usersByUuid = new Map(db.accounts.map((a) => [toUuid(a.user.id), a.user]));
+  const instByUuid = new Map(db.institutions.map((i) => [toUuid(i.id), i]));
+  const catByUuid = new Map(MOCK_CATEGORIES.map((c) => [toUuid(c.id), c]));
+  const imagesByProdUuid = new Map<string, string[]>();
+  for (const img of imgRes.data || []) {
+    const arr = imagesByProdUuid.get(img.product_id) || [];
+    arr.push(img.image_url);
+    imagesByProdUuid.set(img.product_id, arr);
+  }
+
+  if (prodRes.data) {
+    db.products = prodRes.data.map((row: any) => {
+      const seller = usersByUuid.get(row.seller_id);
+      const inst = instByUuid.get(row.institution_id);
+      const cat = catByUuid.get(row.category_id);
+      return {
+        id: row.id,
+        sellerId: seller?.id || row.seller_id,
+        sellerName: seller?.fullName || 'Verified Student',
+        sellerAvatar: seller?.avatarUrl,
+        sellerVerificationStatus: seller?.verificationStatus || 'verified',
+        institutionId: inst?.id || row.institution_id || '',
+        institutionName: inst?.name || 'Campus Partner',
+        categoryId: cat?.id || row.category_id,
+        categoryName: cat?.name || 'Other Educational Products',
+        title: row.title,
+        description: row.description || '',
+        brand: row.brand || undefined,
+        modelNumber: row.model_number || undefined,
+        edition: row.edition || undefined,
+        author: row.author || undefined,
+        isbn: row.isbn || undefined,
+        subject: row.subject || undefined,
+        condition: row.condition,
+        originalPrice: Number(row.original_price),
+        sellingPrice: Number(row.selling_price),
+        aiEstimatedPrice: row.ai_estimated_price ? Number(row.ai_estimated_price) : undefined,
+        suggestedMinPrice: row.min_suggested_price ? Number(row.min_suggested_price) : undefined,
+        suggestedMaxPrice: row.max_suggested_price ? Number(row.max_suggested_price) : undefined,
+        aiConfidenceScore: row.ai_confidence_score ? Number(row.ai_confidence_score) : undefined,
+        images: imagesByProdUuid.get(row.id) || [],
+        isNegotiable: Boolean(row.is_negotiable),
+        isExchangeAvailable: Boolean(row.is_exchange_available),
+        pickupLocationNotes: row.pickup_location_notes || undefined,
+        deliveryAvailable: Boolean(row.delivery_available),
+        status: row.status || 'available',
+        stock: row.status === 'available' ? 1 : 0,
+        viewCount: Number(row.view_count || 0),
+        wishlistCount: Number(row.wishlist_count || 0),
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+    });
+  }
+
+  const prodsByUuid = new Map(db.products.map((p) => [toUuid(p.id), p]));
+
+  if (ordRes.data) {
+    const itemsByOrdUuid = new Map<string, { product: Product; quantity: number; unitPrice: number }[]>();
+    for (const it of ordItemRes.data || []) {
+      const prod = prodsByUuid.get(it.product_id);
+      if (!prod) continue;
+      const arr = itemsByOrdUuid.get(it.order_id) || [];
+      arr.push({
+        product: prod,
+        quantity: Number(it.quantity || 1),
+        unitPrice: Number(it.unit_price),
+      });
+      itemsByOrdUuid.set(it.order_id, arr);
+    }
+    db.orders = ordRes.data.map((row: any) => {
+      const buyer = usersByUuid.get(row.buyer_id);
+      const seller = usersByUuid.get(row.seller_id);
+      return {
+        id: row.id,
+        orderNumber: row.order_number,
+        buyerId: buyer?.id || row.buyer_id,
+        buyerName: buyer?.fullName || 'Student Buyer',
+        buyerEmail: buyer?.email,
+        sellerId: seller?.id || row.seller_id,
+        sellerName: seller?.fullName || 'Student Seller',
+        sellerEmail: seller?.email,
+        items: itemsByOrdUuid.get(row.id) || [],
+        subtotal: Number(row.subtotal),
+        deliveryFee: Number(row.delivery_fee || 0),
+        studentDiscount: Number(row.student_discount || 0),
+        totalAmount: Number(row.total_amount),
+        paymentMethod: row.payment_method || 'razorpay',
+        paymentStatus: row.payment_status || 'pending',
+        fulfillmentType: row.fulfillment_type || 'campus_handover',
+        orderStatus: row.order_status || 'created',
+        deliveryAddress: 'Campus Peer Handover Point',
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+    });
+  }
+
+  if (verifRes.data) {
+    db.verifications = verifRes.data.map((row: any) => {
+      const u = usersByUuid.get(row.user_id);
+      return {
+        id: row.id,
+        userId: u?.id || row.user_id,
+        userName: u?.fullName || row.verified_legal_name || 'Student',
+        userEmail: u?.email || '',
+        institutionId: u?.institutionId || '',
+        institutionName: u?.institutionName || 'Campus Partner',
+        documentType: row.document_type,
+        documentUrl: row.document_url_encrypted || '',
+        verifiedLegalName: row.verified_legal_name || '',
+        nameMatchScore: Number(row.name_match_score || 0),
+        status: row.status,
+        rejectionReason: row.rejection_reason || undefined,
+        submittedAt: row.created_at || new Date().toISOString(),
+        reviewedAt: row.reviewed_at || undefined,
+      };
+    });
+  }
+
+  if (exRes.data) {
+    db.exchanges = exRes.data
+      .map((row: any) => {
+        const offered = prodsByUuid.get(row.offered_product_id);
+        const target = prodsByUuid.get(row.target_product_id);
+        if (!offered || !target) return null;
+        const reqUser = usersByUuid.get(row.requester_id);
+        const ownUser = usersByUuid.get(row.owner_id);
+        return {
+          id: row.id,
+          requesterId: reqUser?.id || row.requester_id,
+          requesterName: reqUser?.fullName || 'Student',
+          requesterCampus: reqUser?.institutionName || 'Campus Partner',
+          offeredProduct: offered,
+          targetProduct: target,
+          ownerId: ownUser?.id || row.owner_id,
+          ownerName: ownUser?.fullName || 'Peer Seller',
+          ownerCampus: ownUser?.institutionName || 'Campus Partner',
+          status: row.status,
+          notes: row.proposal_notes || '',
+          handoverSpot: row.exchange_location || undefined,
+          createdAt: row.created_at || new Date().toISOString(),
+        } as ProductExchange;
+      })
+      .filter((x): x is ProductExchange => x !== null);
+  }
+
+  if (repRes.data) {
+    db.productReports = repRes.data.map((row: any) => {
+      const prod = prodsByUuid.get(row.product_id);
+      const rep = usersByUuid.get(row.reporter_id);
+      return {
+        id: row.id,
+        productId: prod?.id || row.product_id,
+        productTitle: prod?.title || 'Listed Item',
+        reporterId: rep?.id || row.reporter_id,
+        reporterName: rep?.fullName || 'Campus Peer',
+        reason: row.reason,
+        description: row.details || '',
+        status: row.status === 'action_taken' ? 'resolved' : row.status,
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+    });
+  }
+
+  if (notifRes.data) {
+    db.notifications = notifRes.data.map((row: any) => {
+      const u = usersByUuid.get(row.user_id);
+      return {
+        id: row.id,
+        userId: u?.id || row.user_id,
+        title: row.title,
+        message: row.message,
+        type: row.type,
+        linkUrl: row.link_url || undefined,
+        isRead: Boolean(row.is_read),
+        createdAt: row.created_at || new Date().toISOString(),
+      };
+    });
+  }
+
+  writeLocalDb(db);
+}
+
 // ---------------------------------------------------------------------------
 // PRODUCTS
 // ---------------------------------------------------------------------------
 
 export async function listDbProducts(): Promise<Product[]> {
-  await ensureSupabaseSeeded();
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   return db.products;
 }
@@ -1082,6 +1361,7 @@ export async function validateDbCartItems(
 
 export async function listDbOrdersForUser(user: User | null): Promise<Order[]> {
   if (!user) return [];
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   if (user.role === 'admin' || user.role === 'moderator') {
     return db.orders;
@@ -1991,7 +2271,7 @@ export async function getDbBootstrapSnapshot(sessionUserId?: string): Promise<{
   completedOrdersForStats: Order[];
   completedExchangesForStats: ProductExchange[];
 }> {
-  await ensureSupabaseSeeded();
+  await loadLiveStateFromSupabase();
   const db = readLocalDb();
   const currentUser = sessionUserId
     ? db.accounts.find((a) => a.user.id === sessionUserId)?.user || null

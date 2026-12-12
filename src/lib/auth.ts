@@ -29,12 +29,12 @@ export const DEFAULT_ADMIN: StoredAccount = {
     moneySavedInr: 0,
     createdAt: '2024-01-01T00:00:00Z',
   },
-  password: 'Admin@PunarNova2026',
+  password: 'Admin@1112',
 };
 
 const SEED_STUDENT_PASSWORDS: Record<string, string> = {
-  'karri.student@aditya.ac.in': 'Student@2026',
-  'ananya.verma@iitb.ac.in': 'Student@2026',
+  'mohanvamsireddykarri@gmail.com': 'Vamsi@1234',
+  'ananya@gmail.com': 'Vamsi@1234',
 };
 
 export const SEED_TEST_ACCOUNTS: StoredAccount[] = [

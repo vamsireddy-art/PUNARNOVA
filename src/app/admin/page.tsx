@@ -23,19 +23,64 @@ import { useAppStore } from '@/lib/store';
 import { OrderStatus } from '@/types';
 
 export default function AdminDashboardPage() {
-  const { 
-    currentUser, 
-    verifications, 
-    reviewVerification, 
-    products, 
+  const {
+    currentUser,
+    verifications,
+    reviewVerification,
+    products,
+    deleteProduct,
     orders,
     updateOrderStatus,
-    productReports
+    productReports,
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'verifications' | 'orders' | 'products' | 'ai_performance' | 'moderation'>('verifications');
   const [selectedVerificationDoc, setSelectedVerificationDoc] = useState<any | null>(null);
+  const [signedPreviewUrl, setSignedPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [verificationFilter, setVerificationFilter] = useState<'pending' | 'verified' | 'rejected' | 'all'>('pending');
+  const [verificationSearch, setVerificationSearch] = useState('');
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab && ['verifications', 'orders', 'products', 'ai_performance', 'moderation'].includes(tab)) {
+      setActiveTab(tab as typeof activeTab);
+    }
+  }, []);
+
+  const handleOpenVerificationPreview = async (doc: any) => {
+    setSelectedVerificationDoc(doc);
+    setSignedPreviewUrl(null);
+    setPreviewError(null);
+    const rawUrl: string = doc?.documentUrl || '';
+    if (!rawUrl || rawUrl === 'institutional_email_verified') {
+      setPreviewError('Verified via institutional email — no ID card image uploaded.');
+      return;
+    }
+    if (rawUrl.startsWith('private://')) {
+      setPreviewLoading(true);
+      try {
+        const res = await fetch(`/api/verifications/document?path=${encodeURIComponent(rawUrl)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.url) {
+          setPreviewError(data.error || 'Could not load encrypted ID preview.');
+        } else {
+          setSignedPreviewUrl(data.url);
+        }
+      } catch {
+        setPreviewError('Network error loading encrypted ID preview.');
+      } finally {
+        setPreviewLoading(false);
+      }
+    } else {
+      setSignedPreviewUrl(rawUrl);
+    }
+  };
   const [mlStats, setMlStats] = useState<{
     online: boolean;
     model_version?: string;
@@ -152,7 +197,20 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-border flex space-x-6 text-xs font-bold">
+      {adminFeedback && (
+        <div className="p-3.5 rounded-2xl bg-primary-soft border border-primary/25 text-primary text-xs font-semibold flex items-center justify-between gap-3">
+          <span>{adminFeedback}</span>
+          <button
+            type="button"
+            onClick={() => setAdminFeedback(null)}
+            className="text-[11px] font-bold hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="border-b border-border flex flex-wrap gap-6 text-xs font-bold">
         <button
           onClick={() => setActiveTab('verifications')}
           className={`pb-3 transition ${
@@ -161,7 +219,7 @@ export default function AdminDashboardPage() {
               : 'text-muted hover:text-heading'
           }`}
         >
-          Student Verifications ({pendingVerifications.length})
+          Customer IDs ({verifications.length})
         </button>
 
         <button
@@ -172,7 +230,7 @@ export default function AdminDashboardPage() {
               : 'text-muted hover:text-heading'
           }`}
         >
-          Orders & Handovers ({orders.length})
+          Customer Orders ({orders.length})
         </button>
 
         <button
@@ -209,70 +267,139 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* TAB 1: VERIFICATIONS QUEUE */}
-      {activeTab === 'verifications' && (
-        <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-navy-900 text-sm">
-              Pending Student ID Card Review ({pendingVerifications.length})
-            </h3>
-            <span className="text-xs text-muted">Strict Encrypted Vault Access</span>
-          </div>
+      {/* TAB 1: CUSTOMER IDs & VERIFICATIONS QUEUE */}
+      {activeTab === 'verifications' && (() => {
+        const filteredVerifs = verifications.filter((v) => {
+          if (verificationFilter !== 'all' && v.status !== verificationFilter) return false;
+          if (!verificationSearch.trim()) return true;
+          const q = verificationSearch.toLowerCase();
+          return (
+            v.userName.toLowerCase().includes(q) ||
+            v.userEmail.toLowerCase().includes(q) ||
+            v.institutionName.toLowerCase().includes(q) ||
+            v.verifiedLegalName.toLowerCase().includes(q)
+          );
+        });
 
-          {pendingVerifications.length === 0 ? (
-            <p className="text-xs text-muted py-6 text-center">
-              All verification requests have been processed! No pending submissions.
-            </p>
-          ) : (
-            <div className="divide-y divide-border text-xs">
-              {pendingVerifications.map((v) => (
-                <div key={v.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-navy-900 text-sm">{v.userName}</span>
-                      <span className="bg-primary-soft text-primary border border-primary/25 px-2 py-0.5 rounded text-[10px] font-bold">
-                        {v.institutionName}
-                      </span>
-                    </div>
-                    <p className="text-muted text-[11px]">
-                      Account Name: <strong>{v.userName}</strong> | Document Legal Name: <strong>{v.verifiedLegalName}</strong>
-                    </p>
-                    <div className="flex items-center space-x-2 text-[11px]">
-                      <span className="font-bold text-emerald-600">
-                        Fuzzy Match Score: {v.nameMatchScore}% Match
-                      </span>
-                      <span className="text-slate-300">|</span>
-                      <button
-                        onClick={() => setSelectedVerificationDoc(v)}
-                        className="text-brand-blue hover:underline flex items-center font-medium"
-                      >
-                        <Eye className="w-3 h-3 mr-1" /> View Encrypted ID Preview
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center space-x-2 shrink-0">
-                    <button
-                      onClick={() => reviewVerification(v.id, true)}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center space-x-1"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Approve Verified</span>
-                    </button>
-                    <button
-                      onClick={() => reviewVerification(v.id, false, 'Card image blurry or expired academic year')}
-                      className="px-3.5 py-2 bg-surface-secondary hover:bg-rose-50 text-body hover:text-rose-600 font-bold rounded-xl text-xs transition"
-                    >
-                      Reject with Reason
-                    </button>
-                  </div>
-                </div>
-              ))}
+        return (
+          <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-navy-900 text-sm">
+                  Customer ID Cards & Student Verifications ({filteredVerifs.length})
+                </h3>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Inspect uploaded student IDs stored in the private verification vault and approve or reject accounts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(['pending', 'verified', 'rejected', 'all'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setVerificationFilter(st)}
+                    className={`px-3 py-1 rounded-xl text-[11px] font-bold border transition ${
+                      verificationFilter === st
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-surface-secondary text-body border-border hover:bg-surface'
+                    }`}
+                  >
+                    {st.toUpperCase()}
+                  </button>
+                ))}
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            <div className="relative max-w-sm">
+              <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={verificationSearch}
+                onChange={(e) => setVerificationSearch(e.target.value)}
+                placeholder="Search customer name, email, or campus..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-border bg-surface text-xs text-heading focus:outline-none focus:ring-2 focus:ring-primary/25"
+              />
+            </div>
+
+            {filteredVerifs.length === 0 ? (
+              <p className="text-xs text-muted py-6 text-center">
+                No {verificationFilter === 'all' ? '' : verificationFilter} customer ID submissions found.
+              </p>
+            ) : (
+              <div className="divide-y divide-border text-xs">
+                {filteredVerifs.map((v) => (
+                  <div key={v.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-navy-900 text-sm">{v.userName}</span>
+                        <span className="bg-primary-soft text-primary border border-primary/25 px-2 py-0.5 rounded text-[10px] font-bold">
+                          {v.institutionName}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            v.status === 'verified'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : v.status === 'rejected'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {v.status}
+                        </span>
+                      </div>
+                      <p className="text-muted text-[11px]">
+                        Email: <strong>{v.userEmail || 'N/A'}</strong> | Document Legal Name: <strong>{v.verifiedLegalName}</strong> | Type: <strong>{v.documentType.replace(/_/g, ' ')}</strong>
+                      </p>
+                      <div className="flex items-center space-x-2 text-[11px]">
+                        <span className="font-bold text-emerald-600">
+                          Fuzzy Match Score: {v.nameMatchScore}% Match
+                        </span>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenVerificationPreview(v)}
+                          className="text-brand-blue hover:underline flex items-center font-medium"
+                        >
+                          <Eye className="w-3 h-3 mr-1" /> Inspect Customer ID
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center space-x-2 shrink-0">
+                      {v.status !== 'verified' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await reviewVerification(v.id, true);
+                            setAdminFeedback(`Customer ID for ${v.userName} approved and verified.`);
+                          }}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center space-x-1"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Approve Verified</span>
+                        </button>
+                      )}
+                      {v.status !== 'rejected' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await reviewVerification(v.id, false, 'Card image blurry or expired academic year');
+                            setAdminFeedback(`Customer ID for ${v.userName} rejected.`);
+                          }}
+                          className="px-3.5 py-2 bg-surface-secondary hover:bg-rose-50 text-body hover:text-rose-600 font-bold rounded-xl text-xs transition"
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB: ORDERS & HANDOVERS MANAGEMENT */}
       {activeTab === 'orders' && (
@@ -595,10 +722,18 @@ export default function AdminDashboardPage() {
                         Dismiss
                       </button>
                       <button
-                        onClick={() => alert(`Listing "${report.productTitle}" has been delisted from the marketplace.`)}
+                        type="button"
+                        onClick={async () => {
+                          const res = await deleteProduct(report.productId);
+                          setAdminFeedback(
+                            res.success
+                              ? `Listing "${report.productTitle}" permanently deleted.`
+                              : res.error || 'Could not delete listing.'
+                          );
+                        }}
                         className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold"
                       >
-                        Delist Product
+                        Delete Listing
                       </button>
                     </div>
                   </div>
@@ -611,26 +746,39 @@ export default function AdminDashboardPage() {
 
       {/* Watermarked Document Preview Modal */}
       {selectedVerificationDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-surface rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <h3 className="font-bold text-navy-900 text-sm mb-2">
-              Encrypted ID Review: {selectedVerificationDoc.userName}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-surface rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-4">
+            <h3 className="font-bold text-navy-900 text-sm">
+              Encrypted Customer ID Review: {selectedVerificationDoc.userName}
             </h3>
-            <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-300 bg-surface">
-              <img
-                src={selectedVerificationDoc.documentUrl}
-                alt="ID Document"
-                className="w-full h-full object-cover opacity-80"
-              />
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <span className="text-white/40 text-2xl font-black rotate-[-25deg] tracking-widest uppercase">
-                  CONFIDENTIAL • VERIFICATION ONLY
-                </span>
-              </div>
+            <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-300 bg-surface-secondary flex items-center justify-center">
+              {previewLoading ? (
+                <p className="text-xs text-muted">Generating secure preview URL...</p>
+              ) : previewError ? (
+                <p className="text-xs text-muted px-6 text-center">{previewError}</p>
+              ) : signedPreviewUrl ? (
+                <>
+                  <img
+                    src={signedPreviewUrl}
+                    alt="Customer ID Document"
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="text-white/40 text-2xl font-black rotate-[-25deg] tracking-widest uppercase">
+                      CONFIDENTIAL • VERIFICATION ONLY
+                    </span>
+                  </div>
+                </>
+              ) : null}
             </div>
 
-            <div className="mt-4 flex justify-end">
+            <div className="flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedVerificationDoc(null)}
                 className="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-semibold"
               >

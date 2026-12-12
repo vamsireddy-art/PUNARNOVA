@@ -39,35 +39,56 @@ export async function POST(request: Request) {
 
     await saveResetPassword(verification.email, newPassword);
 
-    // Sync new password directly to Supabase Auth so cross-device login works immediately
-    try {
-      const { getSupabaseAdmin } = await import('@/lib/supabase-admin');
-      const sb = getSupabaseAdmin();
-      const normalizedEmail = verification.email.trim().toLowerCase();
-      const { data: authList } = await sb.auth.admin.listUsers();
-      const authUser = authList?.users?.find(
-        (u) => u.email?.toLowerCase() === normalizedEmail
+    // Sync new password directly to Supabase Auth (single source of truth across all devices)
+    const { getSupabaseAdmin } = await import('@/lib/supabase-admin');
+    const sb = getSupabaseAdmin();
+    const normalizedEmail = verification.email.trim().toLowerCase();
+
+    const { data: dbUser, error: dbErr } = await sb
+      .from('users')
+      .select('id, full_name')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+
+    if (dbErr) {
+      return NextResponse.json(
+        { success: false, error: `Failed to look up user profile: ${dbErr.message}` },
+        { status: 500 }
       );
-      if (authUser) {
-        await sb.auth.admin.updateUserById(authUser.id, { password: newPassword });
-      } else {
-        const { data: dbUser } = await sb
-          .from('users')
-          .select('id, full_name')
-          .eq('email', normalizedEmail)
-          .maybeSingle();
-        if (dbUser) {
-          await sb.auth.admin.createUser({
-            id: dbUser.id,
-            email: normalizedEmail,
-            password: newPassword,
-            email_confirm: true,
-            user_metadata: { full_name: dbUser.full_name },
-          });
-        }
+    }
+
+    if (!dbUser) {
+      return NextResponse.json(
+        { success: false, error: 'No registered account found for this email address.' },
+        { status: 404 }
+      );
+    }
+
+    const { data: authLookup } = await sb.auth.admin.getUserById(dbUser.id);
+    if (authLookup?.user) {
+      const { error: updErr } = await sb.auth.admin.updateUserById(dbUser.id, {
+        password: newPassword,
+      });
+      if (updErr) {
+        return NextResponse.json(
+          { success: false, error: `Failed to update cloud password: ${updErr.message}` },
+          { status: 500 }
+        );
       }
-    } catch (syncErr) {
-      console.error('[API /api/auth/reset-password] Supabase Auth sync failed:', syncErr);
+    } else {
+      const { error: createErr } = await sb.auth.admin.createUser({
+        id: dbUser.id,
+        email: normalizedEmail,
+        password: newPassword,
+        email_confirm: true,
+        user_metadata: { full_name: dbUser.full_name },
+      });
+      if (createErr) {
+        return NextResponse.json(
+          { success: false, error: `Failed to initialize cloud password: ${createErr.message}` },
+          { status: 500 }
+        );
+      }
     }
 
     return NextResponse.json({

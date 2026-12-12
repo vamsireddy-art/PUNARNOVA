@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 1. Try standard Supabase Auth signInWithPassword
+    // 1. Try standard Supabase Auth signInWithPassword (single source of truth across all devices)
     const { data: signInData, error: signInErr } = await sbAnon.auth.signInWithPassword({
       email: targetEmail,
       password,
@@ -63,23 +63,17 @@ export async function POST(request: NextRequest) {
 
     let authenticatedUserId: string | null = signInData?.user?.id || null;
 
-    // 2. Seamless one-time migration for existing public.users rows not yet in Supabase Auth
-    if (signInErr || !authenticatedUserId) {
-      const isBuiltinAdminLogin =
-        targetEmail === 'admin@punarnova.in' && password === 'Admin@PunarNova2026';
-      const isServerResetPassword = !isBuiltinAdminLogin && (await verifyResetPassword(targetEmail, password));
+    // 2. One-time migration ONLY if user exists in public.users but has NO Supabase Auth record yet
+    if ((signInErr || !authenticatedUserId) && existingProfile) {
+      const { data: authCheck } = await sbAdmin.auth.admin.getUserById(existingProfile.id);
 
-      if (existingProfile && (isBuiltinAdminLogin || isServerResetPassword)) {
-        // Ensure user exists in Supabase Auth with the exact same UUID so FKs remain intact
-        const { data: authList } = await sbAdmin.auth.admin.listUsers();
-        const existingAuth = authList?.users?.find(
-          (u) => u.email?.toLowerCase() === targetEmail
-        );
+      if (!authCheck?.user) {
+        const isInitialAdminSeed =
+          targetEmail === 'admin@punarnova.in' && password === 'Admin@PunarNova2026';
+        const isServerResetPassword =
+          !isInitialAdminSeed && (await verifyResetPassword(targetEmail, password));
 
-        if (existingAuth) {
-          await sbAdmin.auth.admin.updateUserById(existingAuth.id, { password });
-          authenticatedUserId = existingAuth.id;
-        } else {
+        if (isInitialAdminSeed || isServerResetPassword) {
           const { data: createdAuth, error: createErr } = await sbAdmin.auth.admin.createUser({
             id: existingProfile.id,
             email: targetEmail,
@@ -90,6 +84,15 @@ export async function POST(request: NextRequest) {
           if (!createErr && createdAuth.user) {
             authenticatedUserId = createdAuth.user.id;
           }
+        } else {
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                'This account needs a one-time cloud password setup. Please click "Forgot Password?" below to set your password for all devices.',
+            },
+            { status: 401 }
+          );
         }
       }
     }

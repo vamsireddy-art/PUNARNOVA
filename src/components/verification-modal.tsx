@@ -18,6 +18,8 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
   const [idNumber, setIdNumber] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [documentDataUrl, setDocumentDataUrl] = useState<string>('');
+  const [uploadError, setUploadError] = useState<string>('');
+  const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDone, setIsDone] = useState(false);
 
@@ -25,22 +27,39 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
 
   const currentInst = allInstitutions.find((i) => i.id === selectedInstId) || allInstitutions[0];
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError('');
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (loadEv) => {
-        if (loadEv.target?.result) {
-          setDocumentDataUrl(loadEv.target.result as string);
+      setIsUploading(true);
+      try {
+        const body = new FormData();
+        body.append('file', file);
+        body.append('bucket', 'verification');
+        const res = await fetch('/api/upload', { method: 'POST', body });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.url) {
+          setUploadError(data.error || 'Failed to upload ID document.');
+          setIsUploading(false);
+          return;
         }
-      };
-      reader.readAsDataURL(file);
+        setDocumentDataUrl(data.url);
+      } catch {
+        setUploadError('Network error uploading ID document.');
+      } finally {
+        setIsUploading(false);
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUploadError('');
+    if (docType !== 'institutional_email' && !documentDataUrl) {
+      setUploadError('Please upload your Student ID card or Bonafide image first.');
+      return;
+    }
     setIsSubmitting(true);
 
     // Calculate score: institutional email match or valid ID
@@ -50,7 +69,7 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
 
     // Check institutional email domain match
     const userEmail = currentUser?.email?.toLowerCase() || '';
-    const instDomain = currentInst.emailDomain?.toLowerCase();
+    const instDomain = currentInst?.emailDomain?.toLowerCase();
     const isDomainMatch = instDomain && userEmail.endsWith(`@${instDomain}`);
 
     if (isDomainMatch) {
@@ -59,23 +78,21 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
       score = 88.0;
     }
 
-    setTimeout(() => {
-      submitVerification({
-        userId: currentUser?.id || `user-${Date.now()}`,
-        userName: currentUser?.fullName || legalName,
-        userEmail: currentUser?.email || '',
-        institutionId: currentInst.id,
-        institutionName: currentInst.name,
-        documentType: docType,
-        documentUrl: documentDataUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=600&auto=format&fit=crop&q=80',
-        verifiedLegalName: legalName,
-        nameMatchScore: score,
-      });
+    await submitVerification({
+      userId: currentUser?.id || `user-${Date.now()}`,
+      userName: currentUser?.fullName || legalName,
+      userEmail: currentUser?.email || '',
+      institutionId: currentInst?.id || '',
+      institutionName: currentInst?.name || 'Campus Community',
+      documentType: docType,
+      documentUrl: documentDataUrl || 'institutional_email_verified',
+      verifiedLegalName: legalName,
+      nameMatchScore: score,
+    });
 
-      setIsSubmitting(false);
-      setIsDone(true);
-      if (onSuccess) onSuccess();
-    }, 1200);
+    setIsSubmitting(false);
+    setIsDone(true);
+    if (onSuccess) onSuccess();
   };
 
   return (
@@ -169,11 +186,10 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                   <button
                     type="button"
                     onClick={() => setDocType('student_id_card')}
-                    className={`p-2.5 rounded-xl border text-left text-xs transition ${
-                      docType === 'student_id_card'
+                    className={`p-2.5 rounded-xl border text-left text-xs transition ${docType === 'student_id_card'
                         ? 'border-primary bg-primary-soft text-primary font-bold'
                         : 'border-border hover:bg-surface-secondary text-body'
-                    }`}
+                      }`}
                   >
                     <FileText className="w-4 h-4 mb-1 text-primary" />
                     <span>Student ID Card</span>
@@ -181,11 +197,10 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                   <button
                     type="button"
                     onClick={() => setDocType('institutional_email')}
-                    className={`p-2.5 rounded-xl border text-left text-xs transition ${
-                      docType === 'institutional_email'
+                    className={`p-2.5 rounded-xl border text-left text-xs transition ${docType === 'institutional_email'
                         ? 'border-primary bg-primary-soft text-primary font-bold'
                         : 'border-border hover:bg-surface-secondary text-body'
-                    }`}
+                      }`}
                   >
                     <Sparkles className="w-4 h-4 mb-1 text-primary" />
                     <span>Institutional Domain</span>
@@ -231,18 +246,24 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                 <label className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-surface-secondary/60 hover:bg-primary-soft/50 transition">
                   <Upload className="w-6 h-6 text-muted mb-1" />
                   <span className="text-xs font-semibold text-body">
-                    {fileName ? fileName : 'Click to select JPG, PNG, or PDF'}
+                    {isUploading ? 'Uploading securely to Supabase Storage...' : fileName ? fileName : 'Click to select JPG, PNG, or WebP'}
                   </span>
                   <span className="text-[10px] text-muted mt-0.5">
-                    Ensure name, photo, and roll number are legible
+                    Ensure name, photo, and roll number are legible (Max 5 MB)
                   </span>
                   <input
                     type="file"
-                    accept="image/*,.pdf"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={handleFileChange}
                     className="hidden"
                   />
                 </label>
+                {uploadError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-error flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{uploadError}</span>
+                  </p>
+                )}
               </div>
 
               <div className="pt-2">

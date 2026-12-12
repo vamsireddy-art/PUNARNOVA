@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Leaf,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 
@@ -30,19 +31,29 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
 
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const isAdmin = currentUser?.role === 'admin';
 
-  const navItems = [
-    { label: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { label: 'Explore Marketplace', href: '/buy', icon: Store },
-    { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
-    { label: 'Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
-    { label: 'Sell Products', href: '/sell', icon: PlusCircle },
-    { label: 'My Listings', href: '/listings', icon: Package },
-    { label: 'Orders', href: '/orders', icon: ClipboardList },
-    { label: 'Smart Swap', href: '/exchange', icon: Repeat },
-    { label: 'Profile', href: '/profile', icon: User },
-    { label: 'Settings', href: '/settings', icon: Settings },
-  ];
+  const navItems = isAdmin
+    ? [
+        { label: 'Admin Console', href: '/admin', icon: ShieldCheck },
+        { label: 'Customer Orders', href: '/orders', icon: ClipboardList },
+        { label: 'Customer IDs', href: '/admin?tab=verifications', icon: UserCheck },
+        { label: 'Explore Marketplace', href: '/buy', icon: Store },
+        { label: 'Profile', href: '/profile', icon: User },
+        { label: 'Settings', href: '/settings', icon: Settings },
+      ]
+    : [
+        { label: 'Dashboard', href: '/', icon: LayoutDashboard },
+        { label: 'Explore Marketplace', href: '/buy', icon: Store },
+        { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
+        { label: 'Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
+        { label: 'Sell Products', href: '/sell', icon: PlusCircle },
+        { label: 'My Listings', href: '/listings', icon: Package },
+        { label: 'Orders', href: '/orders', icon: ClipboardList },
+        { label: 'Smart Swap', href: '/exchange', icon: Repeat },
+        { label: 'Profile', href: '/profile', icon: User },
+        { label: 'Settings', href: '/settings', icon: Settings },
+      ];
 
   const handleLogout = () => {
     logout();
@@ -92,14 +103,15 @@ export function Sidebar() {
         </button>
       </div>
 
-      {/* Navigation Links */}
+        {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const baseHref = item.href.split('?')[0];
           const isActive =
             item.href === '/'
               ? pathname === '/'
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              : !item.href.includes('?') && (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
 
           return (
             <Link
@@ -116,7 +128,7 @@ export function Sidebar() {
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-primary' : 'text-muted'}`} />
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </div>
-              {!collapsed && item.badge !== undefined && item.badge > 0 && (
+              {!collapsed && 'badge' in item && item.badge !== undefined && item.badge > 0 && (
                 <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-primary text-primary-foreground">
                   {item.badge}
                 </span>
@@ -139,20 +151,6 @@ export function Sidebar() {
             <Leaf className="w-4 h-4 shrink-0 text-primary" />
             {!collapsed && <span className="truncate">Impact Ledger</span>}
           </Link>
-          {currentUser?.role === 'admin' && (
-            <Link
-              href="/admin"
-              title={collapsed ? 'Admin Console' : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
-                pathname === '/admin'
-                  ? 'bg-primary-soft text-primary font-semibold'
-                  : 'text-body hover:bg-surface hover:text-heading font-medium'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4 shrink-0 text-primary" />
-              {!collapsed && <span className="truncate">Admin Console</span>}
-            </Link>
-          )}
         </div>
       </nav>
 

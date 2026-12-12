@@ -823,13 +823,94 @@ export async function adminDeleteDbUser(targetUserId: string): Promise<boolean> 
   const before = db.accounts.length;
   db.accounts = db.accounts.filter((a) => a.user.id !== targetUserId);
   if (db.accounts.length === before) return false;
+
+  // Cascade cleanup in local DB so state stays consistent with Supabase
+  const userProductIds = new Set(
+    db.products.filter((p) => p.sellerId === targetUserId).map((p) => p.id)
+  );
+  db.products = db.products.filter((p) => p.sellerId !== targetUserId);
+  db.orders = db.orders.filter(
+    (o) => o.buyerId !== targetUserId && o.sellerId !== targetUserId
+  );
+  db.exchanges = db.exchanges.filter(
+    (e) =>
+      e.requesterId !== targetUserId &&
+      e.ownerId !== targetUserId &&
+      !userProductIds.has(e.offeredProduct.id) &&
+      !userProductIds.has(e.targetProduct.id)
+  );
+  db.verifications = db.verifications.filter((v) => v.userId !== targetUserId);
+  db.productReports = db.productReports.filter(
+    (r) => r.reporterId !== targetUserId && !userProductIds.has(r.productId)
+  );
+  db.notifications = db.notifications.filter((n) => n.userId !== targetUserId);
+  delete db.wishlists[targetUserId];
   writeLocalDb(db);
 
   await syncToSupabase(async (admin) => {
-    sbCheck(
-      await admin.from('users').delete().eq('id', toUuid(targetUserId)),
-      'admin users delete'
-    );
+    const userUuid = toUuid(targetUserId);
+
+    // 1. Delete user's conversations & messages
+    const { data: convs } = await admin
+      .from('conversations')
+      .select('id')
+      .or(`buyer_id.eq.${userUuid},seller_id.eq.${userUuid}`);
+    if (convs && convs.length > 0) {
+      const convIds = convs.map((c) => c.id);
+      await admin.from('messages').delete().in('conversation_id', convIds);
+      await admin.from('conversations').delete().in('id', convIds);
+    }
+    await admin.from('messages').delete().eq('sender_id', userUuid);
+
+    // 2. Delete exchanges & reports referencing user or user's products
+    const { data: userProds } = await admin
+      .from('products')
+      .select('id')
+      .eq('seller_id', userUuid);
+    const prodUuids = (userProds || []).map((p) => p.id);
+
+    await admin
+      .from('product_exchanges')
+      .delete()
+      .or(`requester_id.eq.${userUuid},owner_id.eq.${userUuid}`);
+    if (prodUuids.length > 0) {
+      await admin.from('product_exchanges').delete().in('offered_product_id', prodUuids);
+      await admin.from('product_exchanges').delete().in('target_product_id', prodUuids);
+      await admin.from('product_reports').delete().in('product_id', prodUuids);
+      await admin.from('order_items').delete().in('product_id', prodUuids);
+    }
+
+    await admin.from('product_reports').delete().eq('reporter_id', userUuid);
+    await admin
+      .from('user_reports')
+      .delete()
+      .or(`reporter_id.eq.${userUuid},reported_user_id.eq.${userUuid}`);
+
+    // 3. Delete orders & order_items for this user
+    const { data: userOrders } = await admin
+      .from('orders')
+      .select('id')
+      .or(`buyer_id.eq.${userUuid},seller_id.eq.${userUuid}`);
+    if (userOrders && userOrders.length > 0) {
+      const orderIds = userOrders.map((o) => o.id);
+      await admin.from('order_items').delete().in('order_id', orderIds);
+      await admin.from('payments').delete().in('order_id', orderIds);
+      await admin.from('reviews').delete().in('order_id', orderIds);
+      await admin.from('orders').delete().in('id', orderIds);
+    }
+
+    await admin.from('payments').delete().eq('user_id', userUuid);
+    await admin
+      .from('reviews')
+      .delete()
+      .or(`reviewer_id.eq.${userUuid},reviewee_id.eq.${userUuid}`);
+    await admin.from('admin_actions').delete().eq('admin_id', userUuid);
+
+    // 4. Delete user's products, verifications, notifications, wishlists, then user row
+    if (prodUuids.length > 0) {
+      await admin.from('products').delete().in('id', prodUuids);
+    }
+    sbCheck(await admin.from('users').delete().eq('id', userUuid), 'admin users delete');
   });
 
   return true;

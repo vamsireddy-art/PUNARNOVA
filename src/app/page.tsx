@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   MapPin,
   Scan,
+  Users,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { MOCK_CATEGORIES } from '@/lib/mock-data';
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const { currentUser, selectedCampus, products, orders, wishlist, environmentalStats } =
     useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
+  const isAdmin = currentUser?.role === 'admin';
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,7 +97,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-10">
       {/* 1. HERO SECTION: Discover. Reuse. Grow. */}
-      <section className="bg-surface border border-border rounded-2xl p-6 sm:p-8 shadow-soft relative overflow-hidden">
+      <section className="animate-fade-in-up bg-surface border border-border rounded-2xl p-6 sm:p-8 shadow-soft relative overflow-hidden transition-shadow duration-300 hover:shadow-md">
         <div
           aria-hidden="true"
           className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-primary-soft blur-3xl pointer-events-none"
@@ -154,68 +156,135 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Primary Buy / Sell / Swap Actions */}
+          {/* Primary Actions: Admin Controls vs Student Buy / Sell / Swap */}
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
-            <Link href="/buy">
-              <Button size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
-                <span className="flex items-center gap-2">
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Buy Products</span>
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Link href="/sell">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
-                <span className="flex items-center gap-2">
-                  <PlusCircle className="w-4 h-4 text-primary" />
-                  <span>Sell Products</span>
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Link href="/exchange">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
-                <span className="flex items-center gap-2">
-                  <Repeat className="w-4 h-4 text-primary" />
-                  <span>Smart Swap</span>
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+            {isAdmin ? (
+              <>
+                <Link href="/listings">
+                  <Button size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <Package className="w-4 h-4" />
+                      <span>All Listings</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/orders">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <ClipboardList className="w-4 h-4 text-primary" />
+                      <span>Customer Orders</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/admin/customers">
+                  <Button variant="secondary" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-primary" />
+                      <span>Customers</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/buy">
+                  <Button size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>Buy Products</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/sell">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <PlusCircle className="w-4 h-4 text-primary" />
+                      <span>Sell Products</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/exchange">
+                  <Button variant="secondary" size="lg" className="w-full sm:w-auto lg:w-52 justify-between">
+                    <span className="flex items-center gap-2">
+                      <Repeat className="w-4 h-4 text-primary" />
+                      <span>Smart Swap</span>
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>
 
       {/* 2. REAL-TIME SUMMARY CARDS */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatsCard
-          label="My Orders"
-          value={currentUser ? myOrders.length : '—'}
-          sublabel={currentUser ? 'Active & completed orders' : 'Sign in to track orders'}
-          icon={<ClipboardList className="w-4 h-4" />}
-        />
-        <StatsCard
-          label="My Listings"
-          value={currentUser ? myListings.length : '—'}
-          sublabel={currentUser ? 'Items listed on campus' : 'Sign in to list items'}
-          icon={<Package className="w-4 h-4" />}
-        />
-        <StatsCard
-          label="Wishlist Saved"
-          value={wishlist.length}
-          sublabel="Saved for later review"
-          icon={<Heart className="w-4 h-4" />}
-        />
-        <StatsCard
-          label="CO₂ Avoided"
-          value={`${environmentalStats.totalCo2AvoidedKg.toFixed(1)} kg`}
-          sublabel={`${environmentalStats.totalItemsReused} verified reuses`}
-          icon={<Leaf className="w-4 h-4" />}
-        />
+      <section className="animate-fade-in-up animate-delay-1 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {isAdmin ? (
+          <>
+            <StatsCard
+              label="Active Listings"
+              value={products.filter((p) => p.status === 'available').length}
+              sublabel={`Total: ${products.length} listings`}
+              icon={<Package className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="Customer Orders"
+              value={orders.length}
+              sublabel="Across all users"
+              icon={<ClipboardList className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="Sold / Removed"
+              value={products.filter((p) => p.status !== 'available').length}
+              sublabel="No longer active"
+              icon={<ShieldCheck className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="CO₂ Avoided"
+              value={`${environmentalStats.totalCo2AvoidedKg.toFixed(1)} kg`}
+              sublabel={`${environmentalStats.totalItemsReused} verified reuses`}
+              icon={<Leaf className="w-4 h-4" />}
+            />
+          </>
+        ) : (
+          <>
+            <StatsCard
+              label="My Orders"
+              value={currentUser ? myOrders.length : '—'}
+              sublabel={currentUser ? 'Active & completed orders' : 'Sign in to track orders'}
+              icon={<ClipboardList className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="My Listings"
+              value={currentUser ? myListings.length : '—'}
+              sublabel={currentUser ? 'Items listed on campus' : 'Sign in to list items'}
+              icon={<Package className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="Wishlist Saved"
+              value={wishlist.length}
+              sublabel="Saved for later review"
+              icon={<Heart className="w-4 h-4" />}
+            />
+            <StatsCard
+              label="CO₂ Avoided"
+              value={`${environmentalStats.totalCo2AvoidedKg.toFixed(1)} kg`}
+              sublabel={`${environmentalStats.totalItemsReused} verified reuses`}
+              icon={<Leaf className="w-4 h-4" />}
+            />
+          </>
+        )}
       </section>
 
-      {/* 3. FEATURED ACADEMIC CATEGORIES */}
+      {!isAdmin && (
+        <>
+          {/* 3. FEATURED ACADEMIC CATEGORIES */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -373,22 +442,28 @@ export default function DashboardPage() {
           </Link>
         </div>
       </section>
+        </>
+      )}
 
       {/* 7. ENVIRONMENTAL IMPACT DASHBOARD */}
-      <SustainabilityWidget />
+      <div className="animate-fade-in-up animate-delay-2">
+        <SustainabilityWidget />
+      </div>
 
       {/* 8. OPENSTREETMAP CAMPUS CONNECT */}
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-semibold font-heading text-heading">
-            Campus Handover &amp; Proximity
-          </h2>
-          <p className="text-xs sm:text-sm text-muted">
-            Approved campus handover zones for safe, private student exchanges.
-          </p>
-        </div>
-        <CampusLocationMap selectedCampus={selectedCampus} />
-      </section>
+      {!isAdmin && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-semibold font-heading text-heading">
+              Campus Handover &amp; Proximity
+            </h2>
+            <p className="text-xs sm:text-sm text-muted">
+              Approved campus handover zones for safe, private student exchanges.
+            </p>
+          </div>
+          <CampusLocationMap selectedCampus={selectedCampus} />
+        </section>
+      )}
     </div>
   );
 }

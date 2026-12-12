@@ -15,6 +15,7 @@ import {
   Repeat,
   AlertTriangle,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ProductCard } from '@/components/product-card';
@@ -36,15 +37,10 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const productId = params?.id as string;
 
-<<<<<<< HEAD
   const { products, orders, currentUser, addToCart, delistProduct, wishlist, toggleWishlist, allInstitutions } = useAppStore();
   const product = products.find((p) => p.id === productId);
   const isOwner = Boolean(currentUser && product && currentUser.id === product.sellerId);
   const isAdmin = currentUser?.role === 'admin';
-=======
-  const { products, addToCart, wishlist, toggleWishlist, allInstitutions } = useAppStore();
-  const product = products.find((p) => p.id === productId);
->>>>>>> upstream/main
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -318,7 +314,6 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Action Buttons */}
-<<<<<<< HEAD
           {isAdmin ? (
             <div className="space-y-4 pt-1">
               <div className="bg-surface border border-border rounded-2xl p-4 space-y-3">
@@ -404,17 +399,6 @@ export default function ProductDetailPage() {
               >
                 <span>Instant Checkout</span>
               </Button>
-=======
-          <div className="flex flex-col sm:flex-row gap-3 pt-1">
-            <Button
-              size="lg"
-              className="flex-1"
-              onClick={handleBuyNow}
-              disabled={product.status === 'sold'}
-            >
-              <span>Instant Checkout</span>
-            </Button>
->>>>>>> upstream/main
 
             <Button
               variant="outline"
@@ -445,6 +429,7 @@ export default function ProductDetailPage() {
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-error text-error' : ''}`} />
             </Button>
           </div>
+          )}
         </div>
       </div>
 

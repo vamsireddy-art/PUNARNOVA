@@ -1,5 +1,4 @@
 import { User } from '@/types';
-import { MOCK_USERS } from './mock-data';
 
 export interface StoredAccount {
   user: User;
@@ -29,53 +28,35 @@ export const DEFAULT_ADMIN: StoredAccount = {
     moneySavedInr: 0,
     createdAt: '2024-01-01T00:00:00Z',
   },
-  password: 'Admin@1112',
+  password: 'Admin@PunarNova2026',
 };
-
-const SEED_STUDENT_PASSWORDS: Record<string, string> = {
-  'mohanvamsireddykarri@gmail.com': 'Vamsi@1234',
-  'ananya@gmail.com': 'Vamsi@1234',
-};
-
-export const SEED_TEST_ACCOUNTS: StoredAccount[] = [
-  DEFAULT_ADMIN,
-  ...MOCK_USERS.filter((u) => SEED_STUDENT_PASSWORDS[u.email.toLowerCase()]).map((u) => ({
-    user: u,
-    password: SEED_STUDENT_PASSWORDS[u.email.toLowerCase()],
-  })),
-];
 
 /**
  * Get all registered accounts from local storage.
- * Always includes the built-in Admin and default seeded test student accounts.
+ * Always includes the built-in Admin.
  */
 export function getRegisteredAccounts(): StoredAccount[] {
-  if (typeof window === 'undefined') return [...SEED_TEST_ACCOUNTS];
+  if (typeof window === 'undefined') return [DEFAULT_ADMIN];
 
   try {
     const raw = localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
     if (!raw) {
-      const initial = [...SEED_TEST_ACCOUNTS];
+      const initial = [DEFAULT_ADMIN];
       localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(initial));
       return initial;
     }
     const accounts: StoredAccount[] = JSON.parse(raw);
-    let updated = false;
-    for (const seedAcc of SEED_TEST_ACCOUNTS) {
-      const exists = accounts.some(
-        (a) => a.user.email.toLowerCase() === seedAcc.user.email.toLowerCase()
-      );
-      if (!exists) {
-        accounts.push(seedAcc);
-        updated = true;
-      }
-    }
-    if (updated) {
+    // Ensure admin is always present
+    const hasAdmin = accounts.some(
+      (a) => a.user.email.toLowerCase() === DEFAULT_ADMIN.user.email.toLowerCase()
+    );
+    if (!hasAdmin) {
+      accounts.push(DEFAULT_ADMIN);
       localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(accounts));
     }
     return accounts;
   } catch {
-    return [...SEED_TEST_ACCOUNTS];
+    return [DEFAULT_ADMIN];
   }
 }
 

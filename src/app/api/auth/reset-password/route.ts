@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyResetToken, markResetTokenUsed } from '@/lib/resetToken';
 import { saveResetPassword } from '@/lib/passwordResetStore';
-import { isResetTokenJtiUsed, markResetTokenJtiUsedDb, updateDbPassword } from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
@@ -14,13 +13,6 @@ export async function POST(request: Request) {
     if (!verification.valid || !verification.email) {
       return NextResponse.json(
         { success: false, error: verification.error || 'Invalid or expired password reset link.' },
-        { status: 400 }
-      );
-    }
-
-    if (verification.jti && (await isResetTokenJtiUsed(verification.jti))) {
-      return NextResponse.json(
-        { success: false, error: 'This password reset link has already been used. Please request a new one.' },
         { status: 400 }
       );
     }
@@ -43,11 +35,40 @@ export async function POST(request: Request) {
 
     if (verification.jti) {
       markResetTokenUsed(verification.jti);
-      await markResetTokenJtiUsedDb(verification.jti);
     }
 
     await saveResetPassword(verification.email, newPassword);
-    await updateDbPassword(verification.email, newPassword);
+
+    // Sync new password directly to Supabase Auth so cross-device login works immediately
+    try {
+      const { getSupabaseAdmin } = await import('@/lib/supabase-admin');
+      const sb = getSupabaseAdmin();
+      const normalizedEmail = verification.email.trim().toLowerCase();
+      const { data: authList } = await sb.auth.admin.listUsers();
+      const authUser = authList?.users?.find(
+        (u) => u.email?.toLowerCase() === normalizedEmail
+      );
+      if (authUser) {
+        await sb.auth.admin.updateUserById(authUser.id, { password: newPassword });
+      } else {
+        const { data: dbUser } = await sb
+          .from('users')
+          .select('id, full_name')
+          .eq('email', normalizedEmail)
+          .maybeSingle();
+        if (dbUser) {
+          await sb.auth.admin.createUser({
+            id: dbUser.id,
+            email: normalizedEmail,
+            password: newPassword,
+            email_confirm: true,
+            user_metadata: { full_name: dbUser.full_name },
+          });
+        }
+      }
+    } catch (syncErr) {
+      console.error('[API /api/auth/reset-password] Supabase Auth sync failed:', syncErr);
+    }
 
     return NextResponse.json({
       success: true,

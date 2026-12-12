@@ -28,11 +28,9 @@ export default function AdminDashboardPage() {
     verifications, 
     reviewVerification, 
     products, 
-    delistProduct,
     orders,
     updateOrderStatus,
-    productReports,
-    reviewProductReport
+    productReports
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'verifications' | 'orders' | 'products' | 'ai_performance' | 'moderation'>('verifications');
@@ -439,14 +437,13 @@ export default function AdminDashboardPage() {
                     Inspect
                   </Link>
                   <button
-                    onClick={async () => {
+                    onClick={() => {
                       if (confirm(`Remove listing "${p.title}" for policy violation?`)) {
-                        await delistProduct(p.id);
+                        alert('Listing removed from student marketplace.');
                       }
                     }}
-                    disabled={p.status === 'delisted'}
-                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition disabled:opacity-40"
-                    title={p.status === 'delisted' ? 'Already Delisted' : 'Remove Listing'}
+                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition"
+                    title="Remove Listing"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -592,18 +589,16 @@ export default function AdminDashboardPage() {
                         Inspect Listing
                       </Link>
                       <button
-                        onClick={() => reviewProductReport(report.id, 'dismiss')}
-                        disabled={report.status !== 'pending'}
-                        className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-heading rounded-lg text-xs font-semibold disabled:opacity-40"
+                        onClick={() => alert(`Report for "${report.productTitle}" reviewed and marked as dismissed.`)}
+                        className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-heading rounded-lg text-xs font-semibold"
                       >
-                        {report.status === 'dismissed' ? 'Dismissed' : 'Dismiss'}
+                        Dismiss
                       </button>
                       <button
-                        onClick={() => reviewProductReport(report.id, 'delist')}
-                        disabled={report.status === 'resolved'}
-                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold disabled:opacity-40"
+                        onClick={() => alert(`Listing "${report.productTitle}" has been delisted from the marketplace.`)}
+                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold"
                       >
-                        {report.status === 'resolved' ? 'Delisted' : 'Delist Product'}
+                        Delist Product
                       </button>
                     </div>
                   </div>

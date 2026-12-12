@@ -15,7 +15,6 @@ import {
   Repeat,
   AlertTriangle,
   CheckCircle2,
-  Trash2,
 } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ProductCard } from '@/components/product-card';
@@ -37,10 +36,15 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const productId = params?.id as string;
 
+<<<<<<< HEAD
   const { products, orders, currentUser, addToCart, delistProduct, wishlist, toggleWishlist, allInstitutions } = useAppStore();
   const product = products.find((p) => p.id === productId);
   const isOwner = Boolean(currentUser && product && currentUser.id === product.sellerId);
   const isAdmin = currentUser?.role === 'admin';
+=======
+  const { products, addToCart, wishlist, toggleWishlist, allInstitutions } = useAppStore();
+  const product = products.find((p) => p.id === productId);
+>>>>>>> upstream/main
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
@@ -314,6 +318,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Action Buttons */}
+<<<<<<< HEAD
           {isAdmin ? (
             <div className="space-y-4 pt-1">
               <div className="bg-surface border border-border rounded-2xl p-4 space-y-3">
@@ -399,42 +404,52 @@ export default function ProductDetailPage() {
               >
                 <span>Instant Checkout</span>
               </Button>
+=======
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            <Button
+              size="lg"
+              className="flex-1"
+              onClick={handleBuyNow}
+              disabled={product.status === 'sold'}
+            >
+              <span>Instant Checkout</span>
+            </Button>
+>>>>>>> upstream/main
 
-              <Button
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                onClick={handleAddToCart}
-                disabled={product.status === 'sold'}
-              >
-                {addedAnimation ? (
-                  <>
-                    <Check className="w-4 h-4 text-success" />
-                    <span>Added to Cart</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="w-4 h-4" />
-                    <span>Add to Cart</span>
-                  </>
-                )}
-              </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              className="flex-1"
+              onClick={handleAddToCart}
+              disabled={product.status === 'sold'}
+            >
+              {addedAnimation ? (
+                <>
+                  <Check className="w-4 h-4 text-success" />
+                  <span>Added to Cart</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Add to Cart</span>
+                </>
+              )}
+            </Button>
 
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => toggleWishlist(product.id)}
-                aria-label="Toggle wishlist"
-              >
-                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-error text-error' : ''}`} />
-              </Button>
-            </div>
-          )}
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label="Toggle wishlist"
+            >
+              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-error text-error' : ''}`} />
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* Related Products (hidden for seller's own listing) */}
-      {!isOwner && similarProducts.length > 0 && (
+      {/* Related Products */}
+      {similarProducts.length > 0 && (
         <section className="pt-8 border-t border-border space-y-5">
           <h2 className="text-xl sm:text-2xl font-semibold font-heading text-heading">
             Related Products

@@ -217,15 +217,12 @@ export default function CheckoutPage() {
         fulfillmentType,
         orderStatus: 'created',
         deliveryAddress: `${fullAddress} (Contact: ${addressData.phoneNumber})`,
+        address: addressData,
       });
 
-      if (order) {
-        setConfirmedOrder(order);
-      }
-    } catch (err: any) {
-      setErrorMessage(
-        err?.message || 'Network error while validating order availability. Please try again.'
-      );
+      setConfirmedOrder(order);
+    } catch {
+      setErrorMessage('Network error while validating order availability. Please try again.');
     } finally {
       setIsProcessing(false);
     }

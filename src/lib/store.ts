@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   User,
   Product,
@@ -16,78 +16,14 @@ import {
   ProductReport,
   EnvironmentalStats,
 } from '@/types';
-import { MOCK_INSTITUTIONS } from './mock-data';
 
-const STORAGE_KEYS = {
-  CAMPUS: 'reuse_campus_selected_campus',
-  CART: 'reuse_campus_cart',
-  GUEST_WISHLIST: 'reuse_campus_wishlist',
-};
+const UI_CAMPUS_PREF_KEY = 'punarnova_selected_campus_id';
 
-interface AppStoreContextValue {
-  isInitialized: boolean;
-  currentUser: User | null;
-  setCurrentUser: (user: User | null) => void;
-  logout: () => Promise<void>;
-  refreshStore: () => Promise<void>;
-  switchDemoUser: (_role: 'verified_student' | 'unverified_student' | 'admin') => void;
-  selectedCampus: Institution | null;
-  setSelectedCampus: (campus: Institution | null) => void;
-  allInstitutions: Institution[];
-  customInstitutions: Institution[];
-  addCustomInstitution: (
-    name: string,
-    type: 'School' | 'College' | 'University',
-    city?: string,
-    state?: string
-  ) => Institution;
-  products: Product[];
-  addProduct: (newProduct: Product) => Promise<Product | null>;
-  delistProduct: (productId: string) => Promise<boolean>;
-  cart: CartItem[];
-  addToCart: (product: Product, quantity?: number) => void;
-  removeFromCart: (productId: string) => void;
-  updateCartQuantity: (productId: string, quantity: number) => void;
-  clearCart: () => void;
-  wishlist: string[];
-  toggleWishlist: (productId: string) => Promise<void>;
-  orders: Order[];
-  createOrder: (
-    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>
-  ) => Promise<Order | null>;
-  updateOrderStatus: (orderId: string, status: OrderStatus, notes?: string) => Promise<void>;
-  exchanges: ProductExchange[];
-  proposeExchange: (
-    exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>
-  ) => Promise<ProductExchange | null>;
-  updateExchangeStatus: (
-    exchangeId: string,
-    status: ProductExchange['status']
-  ) => Promise<void>;
-  rateExchange: (exchangeId: string, rating: number, ratingComment?: string) => Promise<void>;
-  productReports: ProductReport[];
-  reportProduct: (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => Promise<void>;
-  reviewProductReport: (reportId: string, action: 'dismiss' | 'delist') => Promise<void>;
-  blockUser: (userIdToBlock: string) => Promise<void>;
-  unblockUser: (userIdToUnblock: string) => Promise<void>;
-  environmentalStats: EnvironmentalStats;
-  verifications: VerificationRequest[];
-  submitVerification: (
-    req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>
-  ) => Promise<void>;
-  reviewVerification: (verifId: string, approve: boolean, reason?: string) => Promise<void>;
-  conversations: Conversation[];
-  notifications: NotificationItem[];
-  addNotification: (item: NotificationItem) => void;
-  markNotificationsAsRead: () => Promise<void>;
-}
-
-const AppStoreContext = createContext<AppStoreContextValue | null>(null);
-
-export function AppStoreProvider({ children }: { children: React.ReactNode }) {
+export function useAppStore() {
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
-  const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(MOCK_INSTITUTIONS[0]);
-  const [allInstitutions, setAllInstitutions] = useState<Institution[]>(MOCK_INSTITUTIONS);
+  const [allInstitutions, setAllInstitutionsState] = useState<Institution[]>([]);
+  const [selectedCampus, setSelectedCampusState] = useState<Institution | null>(null);
+  const [customInstitutions, setCustomInstitutionsState] = useState<Institution[]>([]);
   const [products, setProductsState] = useState<Product[]>([]);
   const [cart, setCartState] = useState<CartItem[]>([]);
   const [wishlist, setWishlistState] = useState<string[]>([]);
@@ -97,323 +33,369 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [conversations, setConversationsState] = useState<Conversation[]>([]);
   const [notifications, setNotificationsState] = useState<NotificationItem[]>([]);
   const [productReports, setProductReportsState] = useState<ProductReport[]>([]);
-  const [completedOrdersForStats, setCompletedOrdersForStats] = useState<Order[]>([]);
-  const [completedExchangesForStats, setCompletedExchangesForStats] = useState<ProductExchange[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const refreshStore = useCallback(async () => {
     try {
+      setSyncError(null);
       const res = await fetch('/api/bootstrap', { cache: 'no-store' });
-      if (!res.ok) return;
       const data = await res.json();
-      if (!data.success) return;
 
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Database sync failed (${res.status})`);
+      }
+
+      const insts: Institution[] = data.institutions || [];
+      setAllInstitutionsState(insts);
       setCurrentUserState(data.currentUser || null);
-      if (Array.isArray(data.institutions) && data.institutions.length > 0) {
-        setAllInstitutions(data.institutions);
+      setProductsState(data.products || []);
+      setCartState(data.cart || []);
+      setWishlistState(data.wishlist || []);
+      setOrdersState(data.orders || []);
+      setNotificationsState(data.notifications || []);
+      setExchangesState(data.exchanges || []);
+      setVerificationsState(data.verifications || []);
+      setProductReportsState(data.productReports || []);
+
+      if (typeof window !== 'undefined' && insts.length > 0) {
+        const savedId = localStorage.getItem(UI_CAMPUS_PREF_KEY);
+        if (savedId === 'all') {
+          setSelectedCampusState(null);
+        } else if (savedId) {
+          const matched = insts.find((i) => i.id === savedId);
+          setSelectedCampusState(matched || insts[0]);
+        } else if (data.currentUser?.institutionId) {
+          const userInst = insts.find((i) => i.id === data.currentUser.institutionId);
+          setSelectedCampusState(userInst || insts[0]);
+        } else {
+          setSelectedCampusState(insts[0]);
+        }
       }
-      if (Array.isArray(data.products)) setProductsState(data.products);
-      if (Array.isArray(data.orders)) setOrdersState(data.orders);
-      if (Array.isArray(data.verifications)) setVerificationsState(data.verifications);
-      if (Array.isArray(data.exchanges)) setExchangesState(data.exchanges);
-      if (Array.isArray(data.productReports)) setProductReportsState(data.productReports);
-      if (Array.isArray(data.notifications)) setNotificationsState(data.notifications);
-      if (Array.isArray(data.conversations)) setConversationsState(data.conversations);
-      if (Array.isArray(data.completedOrdersForStats)) {
-        setCompletedOrdersForStats(data.completedOrdersForStats);
-      }
-      if (Array.isArray(data.completedExchangesForStats)) {
-        setCompletedExchangesForStats(data.completedExchangesForStats);
-      }
-      if (data.currentUser && Array.isArray(data.wishlist)) {
-        setWishlistState(data.wishlist);
-      }
-    } catch (err) {
-      console.error('Error syncing database store:', err);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to sync with Supabase database.';
+      console.error('[useAppStore.refreshStore]', msg);
+      setSyncError(msg);
     } finally {
       setIsInitialized(true);
     }
   }, []);
 
-  // Load client preferences + bootstrap from database API
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const savedCampus = localStorage.getItem(STORAGE_KEYS.CAMPUS);
-      if (savedCampus) setSelectedCampusState(JSON.parse(savedCampus));
-
-      const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
-      if (savedCart) setCartState(JSON.parse(savedCart));
-
-      const savedGuestWishlist = localStorage.getItem(STORAGE_KEYS.GUEST_WISHLIST);
-      if (savedGuestWishlist) setWishlistState(JSON.parse(savedGuestWishlist));
-    } catch {
-      // ignore storage errors
-    }
-
     refreshStore();
-
-    const handleFocus = () => {
-      refreshStore();
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
   }, [refreshStore]);
 
-  const setCurrentUser = useCallback(
-    (user: User | null) => {
-      setCurrentUserState(user);
-      refreshStore();
-    },
-    [refreshStore]
-  );
+  const setCurrentUser = (user: User | null) => {
+    setCurrentUserState(user);
+  };
 
-  const logout = useCallback(async () => {
+  const logout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch {
-      // ignore
+      // Ignore network error on logout
     }
     setCurrentUserState(null);
+    setCartState([]);
+    setWishlistState([]);
     setOrdersState([]);
-    setVerificationsState([]);
-    setExchangesState([]);
     setNotificationsState([]);
+    setExchangesState([]);
+    setVerificationsState([]);
     setProductReportsState([]);
-    setConversationsState([]);
     await refreshStore();
-  }, [refreshStore]);
+  };
 
+  // Deprecated demo switcher kept for signature compatibility (no-op in production)
   const switchDemoUser = (_role: 'verified_student' | 'unverified_student' | 'admin') => {};
 
   const setSelectedCampus = (campus: Institution | null) => {
     setSelectedCampusState(campus);
     if (typeof window !== 'undefined') {
-      if (campus) localStorage.setItem(STORAGE_KEYS.CAMPUS, JSON.stringify(campus));
-      else localStorage.removeItem(STORAGE_KEYS.CAMPUS);
+      localStorage.setItem(UI_CAMPUS_PREF_KEY, campus ? campus.id : 'all');
     }
   };
-
-  const customInstitutions = useMemo(
-    () => allInstitutions.filter((i) => !i.isVerified),
-    [allInstitutions]
-  );
 
   const addCustomInstitution = (
     name: string,
-    type: 'School' | 'College' | 'University',
-    city?: string,
-    state?: string
-  ): Institution => {
-    const optimistic: Institution = {
-      id: `custom-inst-${Date.now()}`,
-      name: name.trim(),
+    type: Institution['type'],
+    city = 'Campus City',
+    state = 'India'
+  ) => {
+    const newInst: Institution = {
+      id: `inst-pending-${Date.now()}`,
+      name,
       type,
-      code: name
-        .trim()
-        .split(/\s+/)
-        .map((w) => w[0]?.toUpperCase() || '')
-        .join('')
-        .slice(0, 6),
-      emailDomain: '',
-      city: city?.trim() || '',
-      state: state?.trim() || '',
+      code: name.slice(0, 6).toUpperCase(),
+      city,
+      state,
       country: 'India',
-      distanceKm: 0,
       isVerified: false,
       safeHandoverSpots: [
         {
-          id: `spot-${Date.now()}-1`,
-          name: 'Main Campus Gate Security Office',
-          landmark: 'Visitor Desk',
+          id: `spot-custom-${Date.now()}`,
+          name: 'Main Campus Gate / Library',
+          landmark: 'Campus Entrance',
           timing: '9:00 AM - 6:00 PM',
-          isOfficialCampusPoint: true,
-        },
-        {
-          id: `spot-${Date.now()}-2`,
-          name: 'Central Campus Library',
-          landmark: 'Main Entrance Foyer',
-          timing: '9:00 AM - 8:00 PM',
-          isOfficialCampusPoint: true,
+          isOfficialCampusPoint: false,
         },
       ],
     };
-
-    setAllInstitutions((prev) => [...prev, optimistic]);
-    fetch('/api/institutions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, type, city, state }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.institution) {
-          refreshStore();
-        }
-      })
-      .catch(() => {});
-
-    return optimistic;
+    setCustomInstitutionsState((prev) => [...prev, newInst]);
+    setAllInstitutionsState((prev) => [...prev, newInst]);
+    return newInst;
   };
 
-  const addProduct = async (newProduct: Product): Promise<Product | null> => {
-    const res = await fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newProduct),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success || !data.product) {
-      throw new Error(data.error || 'Failed to publish listing.');
-    }
-    await refreshStore();
-    return data.product as Product;
-  };
-
-  const delistProduct = async (productId: string): Promise<boolean> => {
-    const res = await fetch('/api/products', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId, status: 'delisted' }),
-    });
-    if (!res.ok) return false;
-    await refreshStore();
-    return true;
-  };
-
-  const addToCart = (product: Product, quantity = 1) => {
-    const maxStock = product.status === 'available' ? Math.max(1, product.stock ?? 1) : 0;
-    if (maxStock <= 0) return;
-
-    let updated: CartItem[];
-    const existingIndex = cart.findIndex((item) => item.product.id === product.id);
-    if (existingIndex > -1) {
-      updated = [...cart];
-      updated[existingIndex] = {
-        ...updated[existingIndex],
-        quantity: Math.min(updated[existingIndex].quantity + quantity, maxStock),
-      };
-    } else {
-      updated = [...cart, { product, quantity: Math.min(Math.max(1, quantity), maxStock) }];
-    }
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
-    }
-  };
-
-  const removeFromCart = (productId: string) => {
-    const updated = cart.filter((item) => item.product.id !== productId);
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
-    }
-  };
-
-  const updateCartQuantity = (productId: string, quantity: number) => {
-    if (quantity <= 0) {
-      removeFromCart(productId);
-      return;
-    }
-    const updated = cart.map((item) => {
-      if (item.product.id !== productId) return item;
-      const maxStock = item.product.status === 'available' ? Math.max(1, item.product.stock ?? 1) : 1;
-      return { ...item, quantity: Math.min(quantity, maxStock) };
-    });
-    setCartState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(updated));
-    }
-  };
-
-  const clearCart = () => {
-    setCartState([]);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEYS.CART);
-    }
-  };
-
-  const toggleWishlist = async (productId: string) => {
-    if (currentUser) {
-      const res = await fetch('/api/wishlist', {
+  // Add Product to Supabase PostgreSQL
+  const addProduct = async (
+    productData: Omit<Product, 'id' | 'viewCount' | 'wishlistCount' | 'createdAt'>
+  ): Promise<{ success: boolean; product?: Product; error?: string }> => {
+    try {
+      const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId }),
+        body: JSON.stringify(productData),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.wishlist)) {
-          setWishlistState(data.wishlist);
-        }
-        await refreshStore();
-        return;
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.product) {
+        const err = data.error || 'Failed to publish product to database.';
+        setSyncError(err);
+        return { success: false, error: err };
       }
-    }
 
-    const updated = wishlist.includes(productId)
-      ? wishlist.filter((id) => id !== productId)
-      : [...wishlist, productId];
-    setWishlistState(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.GUEST_WISHLIST, JSON.stringify(updated));
+      setProductsState((prev) => [data.product, ...prev]);
+      return { success: true, product: data.product };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Network error while saving product.';
+      setSyncError(message);
+      return { success: false, error: message };
     }
   };
 
+  // Permanently delete product from Supabase PostgreSQL & Storage
+  const deleteProduct = async (
+    productId: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        const err = data.error || 'Failed to delete product.';
+        setSyncError(err);
+        return { success: false, error: err };
+      }
+
+      setProductsState((prev) => prev.filter((p) => p.id !== productId));
+      setCartState((prev) => prev.filter((c) => c.product.id !== productId));
+      setWishlistState((prev) => prev.filter((id) => id !== productId));
+      await refreshStore();
+      return { success: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Network error while deleting product.';
+      setSyncError(message);
+      return { success: false, error: message };
+    }
+  };
+
+  // Alias for backwards compatibility — executes actual DELETE
+  const delistProduct = deleteProduct;
+
+  // Cart Actions (synced to Supabase)
+  const addToCart = async (product: Product, quantity = 1) => {
+    const maxStock = Math.max(1, product.stock ?? 1);
+    setCartState((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        const nextQty = Math.min(existing.quantity + quantity, maxStock);
+        return prev.map((item) =>
+          item.product.id === product.id ? { ...item, quantity: nextQty } : item
+        );
+      }
+      return [...prev, { product, quantity: Math.min(Math.max(1, quantity), maxStock) }];
+    });
+
+    if (currentUser) {
+      try {
+        const res = await fetch('/api/cart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: product.id, quantity }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setSyncError(data.error || 'Failed to sync cart with Supabase.');
+        }
+      } catch {
+        setSyncError('Network error syncing cart.');
+      }
+    }
+  };
+
+  const removeFromCart = async (productId: string) => {
+    setCartState((prev) => prev.filter((item) => item.product.id !== productId));
+    if (currentUser) {
+      await fetch(`/api/cart?productId=${encodeURIComponent(productId)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
+    }
+  };
+
+  const updateCartQuantity = async (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      await removeFromCart(productId);
+      return;
+    }
+    setCartState((prev) =>
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const maxStock = Math.max(1, item.product.stock ?? 1);
+        return { ...item, quantity: Math.min(quantity, maxStock) };
+      })
+    );
+    if (currentUser) {
+      await fetch('/api/cart', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, quantity }),
+      }).catch(() => {});
+    }
+  };
+
+  const clearCart = async () => {
+    setCartState([]);
+    if (currentUser) {
+      await fetch('/api/cart', { method: 'DELETE' }).catch(() => {});
+    }
+  };
+
+  // Wishlist Toggle (synced to Supabase)
+  const toggleWishlist = async (productId: string) => {
+    setWishlistState((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+    if (currentUser) {
+      try {
+        const res = await fetch('/api/wishlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setSyncError(data.error || 'Failed to sync wishlist.');
+        }
+      } catch {
+        setSyncError('Network error syncing wishlist.');
+      }
+    }
+  };
+
+  // Create Order (synced to Supabase PostgreSQL)
   const createOrder = async (
-    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'>
-  ): Promise<Order | null> => {
+    orderData: Omit<Order, 'id' | 'orderNumber' | 'createdAt'> & { address?: Record<string, any> }
+  ): Promise<Order> => {
     const res = await fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        buyerName: orderData.buyerName,
-        items: orderData.items.map((i) => ({
-          productId: i.product.id,
-          quantity: i.quantity,
-        })),
-        paymentMethod: orderData.paymentMethod,
-        paymentStatus: orderData.paymentStatus,
-        fulfillmentType: orderData.fulfillmentType,
-        deliveryAddress: orderData.deliveryAddress,
-        handoverSpot: orderData.handoverSpot,
-      }),
+      body: JSON.stringify(orderData),
     });
-
     const data = await res.json();
-    if (!res.ok || !data.success || !data.primaryOrder) {
-      throw new Error(data.error || 'Could not place order.');
+    if (!res.ok || !data.success || !data.order) {
+      const err = data.error || 'Failed to persist order in database.';
+      setSyncError(err);
+      throw new Error(err);
     }
 
-    clearCart();
+    const newOrder: Order = {
+      ...orderData,
+      id: data.order.id,
+      orderNumber: data.order.orderNumber,
+      pickupCode: data.order.pickupCode,
+      createdAt: data.order.createdAt,
+    };
+
+    setOrdersState((prev) => [newOrder, ...prev]);
+    setCartState([]);
     await refreshStore();
-    return data.primaryOrder as Order;
+    return newOrder;
   };
 
+  // Update Order Status (synced to Supabase + Confirmation Email)
   const updateOrderStatus = async (orderId: string, status: OrderStatus, notes?: string) => {
+    const targetOrder = orders.find((o) => o.id === orderId);
     const res = await fetch('/api/orders', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderId, status, notes }),
     });
-    if (res.ok) {
-      await refreshStore();
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      setSyncError(errData.error || 'Failed to update order status.');
+      return;
     }
+
+    setOrdersState((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status } : o))
+    );
+
+    if (
+      status === 'confirmed' &&
+      targetOrder &&
+      targetOrder.orderStatus !== 'confirmed' &&
+      targetOrder.buyerEmail
+    ) {
+      fetch('/api/orders/confirm-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: targetOrder.buyerEmail,
+          buyerName: targetOrder.buyerName,
+          orderNumber: targetOrder.orderNumber,
+          totalAmount: targetOrder.totalAmount,
+          pickupCode: targetOrder.pickupCode,
+          deliveryAddress: targetOrder.deliveryAddress,
+          fulfillmentType: targetOrder.fulfillmentType,
+          items: targetOrder.items.map((item) => ({
+            title: item.product.title,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          })),
+        }),
+      }).catch((err) => {
+        console.warn('[Order Confirmation Email] Dispatch error:', err);
+      });
+    }
+
+    await refreshStore();
   };
 
+  // Smart Swap: Propose Product Exchange
   const proposeExchange = async (
     exchangeData: Omit<ProductExchange, 'id' | 'createdAt' | 'status'>
-  ): Promise<ProductExchange | null> => {
+  ) => {
     const res = await fetch('/api/exchanges', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(exchangeData),
+      body: JSON.stringify({
+        targetProductId: exchangeData.targetProduct.id,
+        offeredProductId: exchangeData.offeredProduct.id,
+        ownerId: exchangeData.ownerId,
+        notes: exchangeData.notes,
+        handoverSpot: exchangeData.handoverSpot,
+      }),
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      throw new Error(data.error || 'Could not submit swap proposal.');
+      setSyncError(data.error || 'Failed to propose exchange.');
+      return null;
     }
+
     await refreshStore();
-    return data.exchange as ProductExchange;
+    return data.exchange;
   };
 
   const updateExchangeStatus = async (
@@ -425,155 +407,188 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exchangeId, status }),
     });
-    if (res.ok) {
-      await refreshStore();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to update exchange status.');
+      return;
     }
+    setExchangesState((prev) =>
+      prev.map((ex) =>
+        ex.id === exchangeId
+          ? {
+              ...ex,
+              status,
+              completedAt: status === 'completed' ? new Date().toISOString() : ex.completedAt,
+            }
+          : ex
+      )
+    );
   };
 
-  const rateExchange = async (exchangeId: string, rating: number, ratingComment?: string) => {
-    const res = await fetch('/api/exchanges', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ exchangeId, rating, ratingComment }),
-    });
-    if (res.ok) {
-      await refreshStore();
-    }
+  const rateExchange = (exchangeId: string, rating: number, ratingComment?: string) => {
+    const clampedRating = Math.min(5, Math.max(1, Math.round(rating)));
+    setExchangesState((prev) =>
+      prev.map((ex) =>
+        ex.id === exchangeId
+          ? { ...ex, rating: clampedRating, ratingComment: ratingComment?.trim() || undefined }
+          : ex
+      )
+    );
   };
 
-  const reportProduct = async (report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>) => {
-    await fetch('/api/reports', {
+  const reportProduct = async (
+    report: Omit<ProductReport, 'id' | 'createdAt' | 'status'>
+  ) => {
+    const res = await fetch('/api/reports', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(report),
     });
-    await refreshStore();
-  };
-
-  const reviewProductReport = async (reportId: string, action: 'dismiss' | 'delist') => {
-    await fetch('/api/reports', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reportId, action }),
-    });
-    await refreshStore();
-  };
-
-  const blockUser = async (userIdToBlock: string) => {
-    if (!currentUser) return;
-    const currentBlocked = currentUser.blockedUserIds || [];
-    if (!currentBlocked.includes(userIdToBlock)) {
-      const nextBlocked = [...currentBlocked, userIdToBlock];
-      await fetch('/api/auth/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ blockedUserIds: nextBlocked }),
-      });
-      await refreshStore();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to submit report.');
+      return;
     }
-  };
-
-  const unblockUser = async (userIdToUnblock: string) => {
-    if (!currentUser) return;
-    const currentBlocked = currentUser.blockedUserIds || [];
-    const nextBlocked = currentBlocked.filter((id) => id !== userIdToUnblock);
-    await fetch('/api/auth/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ blockedUserIds: nextBlocked }),
-    });
     await refreshStore();
   };
 
-  const environmentalStats: EnvironmentalStats = useMemo(() => {
-    const completedOrders = completedOrdersForStats;
-    const completedSwaps = completedExchangesForStats;
+  const blockUser = (conversationId: string) => {
+    setConversationsState((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, isBlocked: true, blockedBy: currentUser?.id } : c
+      )
+    );
+  };
 
-    let totalItems = 0;
-    let moneySaved = 0;
-    let paperKg = 0;
-    let co2Kg = 0;
-    let waterL = 0;
+  const unblockUser = (conversationId: string) => {
+    setConversationsState((prev) =>
+      prev.map((c) =>
+        c.id === conversationId ? { ...c, isBlocked: false, blockedBy: undefined } : c
+      )
+    );
+  };
+
+  // Transparent Environmental Stats derived strictly from completed orders & exchanges
+  const environmentalStats: EnvironmentalStats = useMemo(() => {
+    let totalItemsReused = 0;
+    let totalMoneySavedInr = 0;
+    let totalCo2AvoidedKg = 0;
+    let totalWaterSavedLiters = 0;
+    let paperSavedKg = 0;
+
+    const completedOrders = orders.filter((o) => o.orderStatus === 'completed');
+    const completedSwaps = exchanges.filter((e) => e.status === 'completed');
 
     completedOrders.forEach((order) => {
       order.items.forEach((item) => {
         const qty = item.quantity || 1;
-        totalItems += qty;
-        const orig = item.product.originalPrice || 500;
-        const sell = item.unitPrice || item.product.sellingPrice || 250;
-        moneySaved += Math.max(orig - sell, 0) * qty;
+        totalItemsReused += qty;
+        const orig = item.product.originalPrice || item.unitPrice;
+        totalMoneySavedInr += Math.max(0, orig - item.unitPrice) * qty;
 
-        const isElectronics =
-          item.product.categoryName === 'Calculators' ||
-          item.product.categoryName === 'Lab Equipment';
+        const isElectronics = ['Calculators', 'Lab Equipment'].includes(item.product.categoryName);
         if (isElectronics) {
-          co2Kg += 4.2 * qty;
-          waterL += 12 * qty;
+          totalCo2AvoidedKg += 4.2 * qty;
+          totalWaterSavedLiters += 120 * qty;
         } else {
-          const bookPaperWeight = 1.1;
-          paperKg += bookPaperWeight * qty;
-          co2Kg += bookPaperWeight * 1.54 * qty;
-          waterL += bookPaperWeight * 26.0 * qty;
+          totalCo2AvoidedKg += 2.8 * qty;
+          totalWaterSavedLiters += 45 * qty;
+          paperSavedKg += 0.9 * qty;
         }
       });
     });
 
-    completedSwaps.forEach(() => {
-      totalItems += 2;
-      moneySaved += 800;
-      paperKg += 2.2;
-      co2Kg += 3.38;
-      waterL += 57.2;
+    completedSwaps.forEach((swap) => {
+      totalItemsReused += 2;
+      totalMoneySavedInr += swap.targetProduct?.originalPrice || 450;
+      totalCo2AvoidedKg += 5.6;
+      totalWaterSavedLiters += 90;
+      paperSavedKg += 1.8;
     });
 
     return {
-      totalItemsReused: totalItems,
-      totalMoneySavedInr: Math.round(moneySaved),
-      totalCo2AvoidedKg: Number(co2Kg.toFixed(1)),
-      totalWaterSavedLiters: Math.round(waterL),
-      treesEquivalentPreserved: Number((paperKg * 0.017).toFixed(2)),
-      paperSavedKg: Number(paperKg.toFixed(1)),
+      totalItemsReused,
+      totalMoneySavedInr,
+      totalCo2AvoidedKg: Number(totalCo2AvoidedKg.toFixed(1)),
+      totalWaterSavedLiters: Math.round(totalWaterSavedLiters),
+      treesEquivalentPreserved: Number((totalCo2AvoidedKg / 21.7).toFixed(2)),
+      paperSavedKg: Number(paperSavedKg.toFixed(1)),
       verifiedTransactionsCount: completedOrders.length + completedSwaps.length,
     };
-  }, [completedOrdersForStats, completedExchangesForStats]);
+  }, [orders, exchanges]);
 
   const submitVerification = async (
-    req: Omit<VerificationRequest, 'id' | 'submittedAt' | 'status'>
+    req: Omit<VerificationRequest, 'id' | 'status' | 'createdAt' | 'submittedAt'> & { submittedAt?: string }
   ) => {
-    await fetch('/api/verifications', {
+    const res = await fetch('/api/verifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        documentType: req.documentType,
+        documentImageUrl: req.documentUrl,
+        verifiedLegalName: req.verifiedLegalName,
+        nameMatchScore: req.nameMatchScore,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to submit verification.');
+      return;
+    }
     await refreshStore();
   };
 
-  const reviewVerification = async (verifId: string, approve: boolean, reason?: string) => {
-    await fetch('/api/verifications', {
+  const reviewVerification = async (
+    verificationId: string,
+    statusOrApproved: 'verified' | 'rejected' | boolean,
+    rejectionReason?: string
+  ) => {
+    const status =
+      typeof statusOrApproved === 'boolean'
+        ? statusOrApproved
+          ? 'verified'
+          : 'rejected'
+        : statusOrApproved;
+    const res = await fetch('/api/verifications', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ verifId, approve, reason }),
+      body: JSON.stringify({ verificationId, status, rejectionReason }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setSyncError(err.error || 'Failed to review verification.');
+      return;
+    }
     await refreshStore();
   };
 
-  const addNotification = (item: NotificationItem) => {
-    setNotificationsState((prev) => [item, ...prev]);
+  const addNotification = (notif: NotificationItem) => {
+    setNotificationsState((prev) => [notif, ...prev]);
   };
 
   const markNotificationsAsRead = async () => {
     setNotificationsState((prev) => prev.map((n) => ({ ...n, isRead: true })));
     if (currentUser) {
-      await fetch('/api/notifications', { method: 'PATCH' });
+      await fetch('/api/notifications', { method: 'PATCH' }).catch(() => {});
     }
   };
 
-  const value: AppStoreContextValue = {
+  const deleteNotification = async (id: string) => {
+    setNotificationsState((prev) => prev.filter((n) => n.id !== id));
+    if (currentUser) {
+      await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
+    }
+  };
+
+  return {
     isInitialized,
+    syncError,
+    refreshStore,
     currentUser,
     setCurrentUser,
     logout,
-    refreshStore,
     switchDemoUser,
     selectedCampus,
     setSelectedCampus,
@@ -582,6 +597,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     addCustomInstitution,
     products,
     addProduct,
+    deleteProduct,
     delistProduct,
     cart,
     addToCart,
@@ -599,7 +615,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     rateExchange,
     productReports,
     reportProduct,
-    reviewProductReport,
     blockUser,
     unblockUser,
     environmentalStats,
@@ -610,15 +625,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     notifications,
     addNotification,
     markNotificationsAsRead,
+    deleteNotification,
   };
-
-  return React.createElement(AppStoreContext.Provider, { value }, children);
-}
-
-export function useAppStore(): AppStoreContextValue {
-  const ctx = useContext(AppStoreContext);
-  if (!ctx) {
-    throw new Error('useAppStore must be used inside AppStoreProvider');
-  }
-  return ctx;
 }

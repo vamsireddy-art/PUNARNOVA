@@ -1,151 +1,193 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from '@/lib/session';
-import {
-  createDbOrdersFromCart,
-  findDbUserById,
-  listDbOrdersForUser,
-  updateDbOrderStatus,
-} from '@/lib/db';
-import { sendEmail } from '@/lib/email';
-import { generateOrderConfirmationEmailHtml } from '@/lib/emailTemplate';
-import { OrderStatus } from '@/types';
-
-export const dynamic = 'force-dynamic';
-
-export async function GET() {
-  const session = getServerSession();
-  if (!session) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-  }
-  const user = await findDbUserById(session.userId);
-  const orders = await listDbOrdersForUser(user);
-  return NextResponse.json({ success: true, orders });
-}
+import { getSessionFromCookies } from '@/lib/session';
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 export async function POST(request: NextRequest) {
   try {
-    const session = getServerSession();
+    const session = getSessionFromCookies();
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Sign in required to place an order.' }, { status: 401 });
-    }
-
-    const buyer = await findDbUserById(session.userId);
-    if (!buyer) {
-      return NextResponse.json({ success: false, error: 'Buyer account not found.' }, { status: 401 });
+      return NextResponse.json(
+        { success: false, error: 'Authentication required to place an order.' },
+        { status: 401 }
+      );
     }
 
     const body = await request.json().catch(() => ({}));
     const items = Array.isArray(body.items) ? body.items : [];
-
-    const result = await createDbOrdersFromCart({
-      buyer,
-      buyerNameOverride: typeof body.buyerName === 'string' ? body.buyerName : undefined,
-      items: items.map((i: any) => ({
-        productId: String(i.productId || ''),
-        quantity: Number(i.quantity || 1),
-      })),
-      paymentMethod: body.paymentMethod || 'razorpay',
-      paymentStatus: body.paymentStatus || 'pending',
-      fulfillmentType: body.fulfillmentType || 'campus_handover',
-      deliveryAddress: String(body.deliveryAddress || 'Campus Peer Handover Point'),
-      handoverSpot: typeof body.handoverSpot === 'string' ? body.handoverSpot : undefined,
-    });
-
-    if (result.error || !result.orders) {
+    if (items.length === 0) {
       return NextResponse.json(
-        { success: false, error: result.error || 'Could not create order.' },
-        { status: result.status || 400 }
+        { success: false, error: 'Order must contain at least one item.' },
+        { status: 400 }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      orders: result.orders,
-      primaryOrder: result.orders[0],
+    const sb = getSupabaseAdmin();
+    const orderNumber = `PN-${Math.floor(100000 + Math.random() * 900000)}`;
+    const pickupCode = orderNumber.slice(-6);
+
+    // Optional address persistence
+    let addressId: string | null = null;
+    if (body.address && typeof body.address === 'object') {
+      const { data: addrRow } = await sb
+        .from('addresses')
+        .insert({
+          user_id: session.userId,
+          hostel_or_building: body.address.hostelOrBuilding || 'Campus Hostel',
+          room_or_flat: body.address.roomOrFlat || 'N/A',
+          campus_landmark: body.address.campusLandmark || null,
+          city: body.address.city || 'Campus',
+          state: body.address.state || 'India',
+          pincode: body.address.pincode || '000000',
+          phone_number: body.address.phoneNumber || '0000000000',
+        })
+        .select('id')
+        .single();
+      addressId = addrRow?.id || null;
+    }
+
+    const { data: orderRow, error: orderErr } = await sb
+      .from('orders')
+      .insert({
+        order_number: orderNumber,
+        buyer_id: session.userId,
+        seller_id: body.sellerId || session.userId,
+        address_id: addressId,
+        subtotal: Number(body.subtotal || 0),
+        platform_fee: Number(body.platformFee ?? 20),
+        delivery_fee: Number(body.deliveryFee || 0),
+        student_discount: Number(body.studentDiscount || 0),
+        total_amount: Number(body.totalAmount || 0),
+        payment_method: body.paymentMethod || 'razorpay',
+        payment_status: body.paymentStatus || 'pending',
+        fulfillment_type: body.fulfillmentType || 'campus_handover',
+        order_status: 'created',
+      })
+      .select('*')
+      .single();
+
+    if (orderErr || !orderRow) {
+      return NextResponse.json(
+        { success: false, error: `Failed to create order: ${orderErr?.message || 'Unknown error'}` },
+        { status: 500 }
+      );
+    }
+
+    const orderItemsPayload = items.map((i: any) => ({
+      order_id: orderRow.id,
+      product_id: i.product?.id || i.productId,
+      unit_price: Number(i.unitPrice ?? i.product?.sellingPrice ?? 0),
+      quantity: Math.max(1, Number(i.quantity || 1)),
+    }));
+
+    const { error: itemsErr } = await sb.from('order_items').insert(orderItemsPayload);
+    if (itemsErr) {
+      await sb.from('orders').delete().eq('id', orderRow.id);
+      return NextResponse.json(
+        { success: false, error: `Failed to save order items: ${itemsErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    // Mark ordered products as reserved/sold & clear user's cart
+    const productIds = orderItemsPayload.map((it: any) => it.product_id).filter(Boolean);
+    if (productIds.length > 0) {
+      await sb.from('products').update({ status: 'sold' }).in('id', productIds);
+    }
+
+    const { data: cartRow } = await sb
+      .from('carts')
+      .select('id')
+      .eq('user_id', session.userId)
+      .maybeSingle();
+    if (cartRow) {
+      await sb.from('cart_items').delete().eq('cart_id', cartRow.id);
+    }
+
+    await sb.from('notifications').insert({
+      user_id: session.userId,
+      title: 'Order Placed!',
+      message: `Order #${orderNumber} placed. Campus Handover Code: ${pickupCode}.`,
+      type: 'order_update',
+      link_url: '/orders',
     });
-  } catch (error) {
+
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Order creation failed.' },
-      { status: 500 }
+      {
+        success: true,
+        order: {
+          id: orderRow.id,
+          orderNumber,
+          pickupCode,
+          createdAt: orderRow.created_at,
+        },
+      },
+      { status: 201 }
     );
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Order creation failed.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = getServerSession();
+    const session = getSessionFromCookies();
     if (!session) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
 
     const body = await request.json().catch(() => ({}));
-    const orderId = typeof body.orderId === 'string' ? body.orderId : '';
-    const status = body.status as OrderStatus;
-    const notes = typeof body.notes === 'string' ? body.notes : undefined;
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    const notes = typeof body.notes === 'string' ? body.notes.trim() : undefined;
 
     if (!orderId || !status) {
-      return NextResponse.json({ success: false, error: 'orderId and status are required.' }, { status: 400 });
-    }
-
-    const user = await findDbUserById(session.userId);
-    const accessible = await listDbOrdersForUser(user);
-    const target = accessible.find((o) => o.id === orderId);
-
-    if (!target) {
-      return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
-    }
-
-    const canManage =
-      session.role === 'admin' ||
-      session.role === 'moderator' ||
-      target.sellerId === session.userId;
-
-    if (!canManage) {
       return NextResponse.json(
-        { success: false, error: 'Only admins or the seller can update order status.' },
-        { status: 403 }
+        { success: false, error: 'orderId and status are required.' },
+        { status: 400 }
       );
     }
 
-    const updatedResult = await updateDbOrderStatus(orderId, status, notes);
-    if (updatedResult.error || !updatedResult.order) {
-      return NextResponse.json({ success: false, error: updatedResult.error }, { status: 400 });
+    const sb = getSupabaseAdmin();
+    const { data: existingOrder, error: fetchErr } = await sb
+      .from('orders')
+      .select('*')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (fetchErr || !existingOrder) {
+      return NextResponse.json(
+        { success: false, error: fetchErr?.message || 'Order not found.' },
+        { status: fetchErr ? 500 : 404 }
+      );
     }
 
-    const order = updatedResult.order;
-    if (status === 'confirmed' && updatedResult.previousStatus !== 'confirmed' && order.buyerEmail) {
-      try {
-        const originHeader = request.headers.get('origin');
-        const baseUrl =
-          originHeader ||
-          process.env.NEXT_PUBLIC_APP_URL ||
-          request.nextUrl.origin ||
-          'http://localhost:3000';
-        const html = generateOrderConfirmationEmailHtml({
-          buyerName: order.buyerName,
-          orderNumber: order.orderNumber,
-          totalAmount: order.totalAmount,
-          pickupCode: order.pickupCode,
-          deliveryAddress: order.deliveryAddress,
-          fulfillmentType: order.fulfillmentType,
-          ordersUrl: `${baseUrl.replace(/\/+$/, '')}/orders`,
-          items: order.items.map((item) => ({
-            title: item.product.title,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-          })),
-        });
-        await sendEmail(order.buyerEmail, `Order Confirmed! #${order.orderNumber} — PunarNova`, html);
-      } catch (emailErr) {
-        console.warn('[Order Confirm Email Warning]', emailErr);
-      }
+    const isParticipant =
+      existingOrder.buyer_id === session.userId || existingOrder.seller_id === session.userId;
+    if (!isParticipant && session.role !== 'admin') {
+      return NextResponse.json({ success: false, error: 'Forbidden.' }, { status: 403 });
     }
 
-    return NextResponse.json({ success: true, order });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed updating order.' },
-      { status: 500 }
-    );
+    const { error: updErr } = await sb
+      .from('orders')
+      .update({ order_status: status, updated_at: new Date().toISOString() })
+      .eq('id', orderId);
+
+    if (updErr) {
+      return NextResponse.json({ success: false, error: updErr.message }, { status: 500 });
+    }
+
+    await sb.from('notifications').insert({
+      user_id: existingOrder.buyer_id,
+      title: `Order #${existingOrder.order_number} Status: ${status.replace(/_/g, ' ').toUpperCase()}`,
+      message: notes || `Your order status is now ${status.replace(/_/g, ' ')}.`,
+      type: 'order_update',
+      link_url: '/orders',
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to update order status.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

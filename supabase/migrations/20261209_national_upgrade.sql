@@ -20,6 +20,14 @@ CREATE TABLE IF NOT EXISTS price_predictions (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS category VARCHAR(100);
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS condition VARCHAR(50);
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS age_months INTEGER DEFAULT 0;
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS suggested_price DECIMAL(10, 2);
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS min_price DECIMAL(10, 2);
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS max_price DECIMAL(10, 2);
+ALTER TABLE price_predictions ADD COLUMN IF NOT EXISTS provenance VARCHAR(50) DEFAULT 'ml_service';
+
 CREATE INDEX IF NOT EXISTS idx_price_predictions_user ON price_predictions(user_id);
 CREATE INDEX IF NOT EXISTS idx_price_predictions_cat ON price_predictions(category);
 
@@ -38,6 +46,14 @@ CREATE TABLE IF NOT EXISTS payments (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS buyer_id UUID REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider VARCHAR(50) DEFAULT 'razorpay';
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_order_id VARCHAR(120);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS provider_payment_id VARCHAR(120);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS amount_inr DECIMAL(10, 2);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS verified_on_server BOOLEAN DEFAULT FALSE;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
 CREATE INDEX IF NOT EXISTS idx_payments_buyer ON payments(buyer_id);

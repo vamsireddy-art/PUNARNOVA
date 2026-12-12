@@ -21,7 +21,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export default function SignInPage() {
   const router = useRouter();
-  const { setCurrentUser } = useAppStore();
+  const { setCurrentUser, refreshStore } = useAppStore();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -88,19 +88,17 @@ export default function SignInPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success || !data.user) {
-        setErrorMessage(
-          data.error ||
-            'Invalid username/email or password. Only registered users who have created an account can sign in.'
-        );
+        setErrorMessage(data.error || 'Invalid email or password.');
         setIsSubmitting(false);
         return;
       }
 
       setCurrentUser(data.user);
+      await refreshStore();
       setIsSubmitting(false);
       router.push('/');
     } catch {
-      setErrorMessage('Network error while verifying credentials. Please try again.');
+      setErrorMessage('Network error while signing in. Please try again.');
       setIsSubmitting(false);
     }
   };

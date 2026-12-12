@@ -120,7 +120,6 @@ export default function SellWizardPage() {
   const [predictionError, setPredictionError] = useState('');
   const [prediction, setPrediction] = useState<AIPricePredictionResult | null>(null);
   const [finalPrice, setFinalPrice] = useState<string>('');
-  const [publishedProduct, setPublishedProduct] = useState<Product | null>(null);
 
   // Check if user has a saved draft on mount
   useEffect(() => {
@@ -216,7 +215,7 @@ export default function SellWizardPage() {
     setCurrentStep(1);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
     setStepError('');
@@ -232,6 +231,27 @@ export default function SellWizardPage() {
         setStepError('Each image must be smaller than 5 MB.');
         continue;
       }
+
+      if (currentUser) {
+        try {
+          const uploadBody = new FormData();
+          uploadBody.append('file', file);
+          uploadBody.append('bucket', 'product');
+          const res = await fetch('/api/upload', { method: 'POST', body: uploadBody });
+          const data = await res.json();
+          if (!res.ok || !data.success || !data.url) {
+            setStepError(data.error || 'Image upload to Supabase Storage failed.');
+            continue;
+          }
+          setImages((prev) => [...prev, data.url as string].slice(0, 5));
+          markStaleIfAnalyzed();
+          continue;
+        } catch {
+          setStepError('Network error while uploading image.');
+          continue;
+        }
+      }
+
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
@@ -369,7 +389,7 @@ export default function SellWizardPage() {
       router.push('/auth/signin');
       return;
     }
-    if (currentUser.verificationStatus !== 'verified' && currentUser.role !== 'admin') {
+    if (currentUser.verificationStatus !== 'verified') {
       setShowVerificationModal(true);
       return;
     }
@@ -377,10 +397,6 @@ export default function SellWizardPage() {
       setStepError('Please verify all required fields and set a valid selling price.');
       return;
     }
-
-    const matchedCategory = MOCK_CATEGORIES.find(
-      (c) => c.name.toLowerCase() === formData.category.toLowerCase()
-    );
 
     const newProduct: Product = {
       id: `prod-${Date.now()}`,
@@ -391,7 +407,7 @@ export default function SellWizardPage() {
       institutionId: currentUser.institutionId || selectedCampus?.id || 'inst-aditya',
       institutionName:
         currentUser.institutionName || selectedCampus?.name || 'Aditya University (Surampalem)',
-      categoryId: matchedCategory?.id || 'cat-12',
+      categoryId: `cat-${Date.now()}`,
       categoryName: formData.category,
       title: formData.title.trim(),
       description: formData.description.trim(),
@@ -425,60 +441,16 @@ export default function SellWizardPage() {
       distanceKm: 0.5,
     };
 
-    try {
-      const created = await addProduct(newProduct);
-      if (draftKey && typeof window !== 'undefined') {
-        localStorage.removeItem(draftKey);
-      }
-      setPublishedProduct(created || newProduct);
-    } catch (err: any) {
-      setStepError(err?.message || 'Failed to publish listing to database.');
+    const result = await addProduct(newProduct);
+    if (!result.success || !result.product) {
+      setStepError(result.error || 'Failed to publish listing to Supabase.');
+      return;
     }
+    if (draftKey && typeof window !== 'undefined') {
+      localStorage.removeItem(draftKey);
+    }
+    router.push(`/product/${result.product.id}`);
   };
-
-  if (publishedProduct) {
-    return (
-      <div className="max-w-lg mx-auto py-12">
-        <div className="bg-surface border border-border rounded-3xl p-8 shadow-elevated text-center space-y-5">
-          <div className="w-16 h-16 rounded-full bg-primary-soft text-primary mx-auto flex items-center justify-center">
-            <CheckCircle2 className="w-9 h-9" />
-          </div>
-          <div className="space-y-1.5">
-            <Badge variant="success">Listing Published</Badge>
-            <h1 className="text-2xl font-bold font-heading text-heading">
-              Your Product is Live!
-            </h1>
-            <p className="text-xs sm:text-sm text-body leading-relaxed">
-              <strong className="text-heading">{publishedProduct.title}</strong> is now listed for{' '}
-              <strong className="text-primary">₹{publishedProduct.sellingPrice.toLocaleString('en-IN')}</strong> in{' '}
-              {publishedProduct.institutionName}.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <Link href="/listings" className="flex-1">
-              <Button className="w-full">View My Listings</Button>
-            </Link>
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => {
-                setPublishedProduct(null);
-                setImages([]);
-                setFormData(EMPTY_FORM);
-                setVisionScan(null);
-                setPrediction(null);
-                setFinalPrice('');
-                setCurrentStep(1);
-              }}
-            >
-              List Another Product
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

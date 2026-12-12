@@ -754,6 +754,87 @@ export async function updateDbUserProfile(
   return updated;
 }
 
+export async function listDbAllUsersForAdmin(): Promise<User[]> {
+  await ensureSupabaseSeeded();
+  const db = readLocalDb();
+  return db.accounts.map((a) => a.user);
+}
+
+export async function adminUpdateDbUser(
+  targetUserId: string,
+  updates: Partial<
+    Pick<
+      User,
+      | 'fullName'
+      | 'mobileNumber'
+      | 'role'
+      | 'verificationStatus'
+      | 'isEmailVerified'
+      | 'isMobileVerified'
+    >
+  >
+): Promise<User | null> {
+  const db = readLocalDb();
+  const idx = db.accounts.findIndex((a) => a.user.id === targetUserId);
+  if (idx < 0) return null;
+
+  const updated: User = {
+    ...db.accounts[idx].user,
+    ...updates,
+    ...(updates.verificationStatus === 'verified'
+      ? { isEmailVerified: true, isMobileVerified: true }
+      : {}),
+  };
+  db.accounts[idx].user = updated;
+
+  if (updates.verificationStatus) {
+    db.products = db.products.map((p) =>
+      p.sellerId === targetUserId
+        ? { ...p, sellerVerificationStatus: updates.verificationStatus! }
+        : p
+    );
+  }
+
+  writeLocalDb(db);
+
+  await syncToSupabase(async (admin) => {
+    sbCheck(
+      await admin
+        .from('users')
+        .update({
+          full_name: updated.fullName,
+          mobile_number: updated.mobileNumber,
+          role: updated.role,
+          seller_verification_status: updated.verificationStatus,
+          is_email_verified: updated.isEmailVerified,
+          is_mobile_verified: updated.isMobileVerified,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', toUuid(targetUserId)),
+      'admin users update'
+    );
+  });
+
+  return updated;
+}
+
+export async function adminDeleteDbUser(targetUserId: string): Promise<boolean> {
+  const db = readLocalDb();
+  const before = db.accounts.length;
+  db.accounts = db.accounts.filter((a) => a.user.id !== targetUserId);
+  if (db.accounts.length === before) return false;
+  writeLocalDb(db);
+
+  await syncToSupabase(async (admin) => {
+    sbCheck(
+      await admin.from('users').delete().eq('id', toUuid(targetUserId)),
+      'admin users delete'
+    );
+  });
+
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // INSTITUTIONS
 // ---------------------------------------------------------------------------

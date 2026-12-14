@@ -11,16 +11,19 @@ export async function GET() {
     }
 
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const [{ data, error }, { data: instRows }] = await Promise.all([
+      supabase.from('users').select('*').order('created_at', { ascending: false }),
+      supabase.from('institutions').select('id, name, type'),
+    ]);
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    const users = (data || []).map((row) => mapDbUserToAppUser(row));
+    const instById = new Map((instRows || []).map((i) => [i.id, i]));
+    const users = (data || []).map((row) =>
+      mapDbUserToAppUser(row, instById.get(row.institution_id) || null)
+    );
     return NextResponse.json({ success: true, users });
   } catch (err: any) {
     return NextResponse.json(
@@ -43,9 +46,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'userId is required' }, { status: 400 });
     }
 
-    const updates: Record<string, any> = {};
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (role) updates.role = role;
-    if (verificationStatus) updates.verification_status = verificationStatus;
+    if (verificationStatus) updates.seller_verification_status = verificationStatus;
 
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
@@ -59,7 +62,17 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, user: mapDbUserToAppUser(data) });
+    let instRow: Record<string, any> | null = null;
+    if (data?.institution_id) {
+      const { data: inst } = await supabase
+        .from('institutions')
+        .select('id, name, type')
+        .eq('id', data.institution_id)
+        .maybeSingle();
+      instRow = inst;
+    }
+
+    return NextResponse.json({ success: true, user: mapDbUserToAppUser(data, instRow) });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || 'Failed to update user' },

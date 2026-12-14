@@ -91,6 +91,9 @@ export default function AdminCustomersPage() {
         await refreshStore();
         setToastMsg(`Updated ${data.user.fullName} in database.`);
         setTimeout(() => setToastMsg(''), 2500);
+      } else {
+        setToastMsg(data.error || 'Failed to update customer.');
+        setTimeout(() => setToastMsg(''), 3500);
       }
     } finally {
       setUpdatingId(null);
@@ -106,11 +109,15 @@ export default function AdminCustomersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.id }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setUsers((prev) => prev.filter((u) => u.id !== user.id));
         await refreshStore();
         setToastMsg(`Removed ${user.fullName} from database.`);
         setTimeout(() => setToastMsg(''), 2500);
+      } else {
+        setToastMsg(data.error || 'Failed to delete customer.');
+        setTimeout(() => setToastMsg(''), 3500);
       }
     } finally {
       setUpdatingId(null);

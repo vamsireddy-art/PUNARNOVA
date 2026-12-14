@@ -89,9 +89,23 @@ export async function DELETE(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
+    let userId = searchParams.get('userId');
+    if (!userId) {
+      const body = await req.json().catch(() => ({}));
+      if (typeof body?.userId === 'string') {
+        userId = body.userId;
+      }
+    }
+
     if (!userId) {
       return NextResponse.json({ success: false, error: 'userId is required' }, { status: 400 });
+    }
+
+    if (userId === sessionUser.userId) {
+      return NextResponse.json(
+        { success: false, error: 'You cannot delete your own active administrator account.' },
+        { status: 400 }
+      );
     }
 
     const supabase = getSupabaseAdmin();

@@ -25,6 +25,20 @@ export async function POST(request: NextRequest) {
     const orderNumber = `PN-${Math.floor(100000 + Math.random() * 900000)}`;
     const pickupCode = orderNumber.slice(-6);
 
+    // Resolve authoritative seller_id & prices from Supabase products
+    const firstProductId = items[0]?.product?.id || items[0]?.productId;
+    let authoritativeSellerId = body.sellerId;
+    if (firstProductId) {
+      const { data: prodRow } = await sb
+        .from('products')
+        .select('seller_id')
+        .eq('id', firstProductId)
+        .maybeSingle();
+      if (prodRow?.seller_id) {
+        authoritativeSellerId = prodRow.seller_id;
+      }
+    }
+
     // Optional address persistence
     let addressId: string | null = null;
     if (body.address && typeof body.address === 'object') {
@@ -50,7 +64,7 @@ export async function POST(request: NextRequest) {
       .insert({
         order_number: orderNumber,
         buyer_id: session.userId,
-        seller_id: body.sellerId || session.userId,
+        seller_id: authoritativeSellerId || session.userId,
         address_id: addressId,
         subtotal: Number(body.subtotal || 0),
         platform_fee: Number(body.platformFee ?? 20),

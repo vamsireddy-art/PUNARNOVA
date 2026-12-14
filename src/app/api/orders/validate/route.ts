@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
-import { MOCK_PRODUCTS } from '@/lib/mock-data';
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 interface ValidateItemInput {
   productId: string;
   title?: string;
   quantity: number;
-  unitPrice: number;
-  status?: string;
-  stock?: number;
+  unitPrice?: number;
 }
 
 const PLATFORM_FEE_INR = 20;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   try {
@@ -24,44 +23,72 @@ export async function POST(request: Request) {
       );
     }
 
+    const productIds = items.map((i) => i.productId).filter((id) => UUID_REGEX.test(id));
+    if (productIds.length !== items.length) {
+      return NextResponse.json(
+        { valid: false, error: 'Cart contains an invalid or legacy product ID. Please remove it and add a live listing.' },
+        { status: 400 }
+      );
+    }
+
+    const sb = getSupabaseAdmin();
+    const { data: dbProducts, error: dbErr } = await sb
+      .from('products')
+      .select('id, title, selling_price, status')
+      .in('id', productIds);
+
+    if (dbErr) {
+      return NextResponse.json(
+        { valid: false, error: `Failed to verify product availability: ${dbErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    const prodMap = new Map((dbProducts || []).map((p) => [p.id, p]));
     let computedSubtotal = 0;
 
     for (const item of items) {
-      const catalogMatch = MOCK_PRODUCTS.find((p) => p.id === item.productId);
-      const effectiveStatus = catalogMatch?.status || item.status || 'available';
-      const maxStock = catalogMatch
-        ? Math.max(1, catalogMatch.stock ?? 1)
-        : Math.max(1, item.stock ?? 1);
-      const effectivePrice = catalogMatch ? catalogMatch.sellingPrice : Number(item.unitPrice);
-
-      if (effectiveStatus !== 'available') {
+      const dbProd = prodMap.get(item.productId);
+      if (!dbProd) {
         return NextResponse.json(
           {
             valid: false,
-            error: `"${catalogMatch?.title || item.title || 'Item'}" is no longer available (${effectiveStatus}). Please remove it from your cart.`,
+            error: `"${item.title || 'Item'}" no longer exists in the marketplace. Please remove it from your cart.`,
+          },
+          { status: 404 }
+        );
+      }
+
+      if (dbProd.status !== 'available') {
+        return NextResponse.json(
+          {
+            valid: false,
+            error: `"${dbProd.title}" is no longer available (${dbProd.status}). Please remove it from your cart.`,
           },
           { status: 409 }
         );
       }
 
+      const maxStock = 1;
       if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > maxStock) {
         return NextResponse.json(
           {
             valid: false,
-            error: `Requested quantity (${item.quantity}) exceeds available stock (${maxStock}) for "${catalogMatch?.title || item.title || 'item'}".`,
+            error: `Requested quantity (${item.quantity}) exceeds available stock (${maxStock}) for "${dbProd.title}".`,
           },
           { status: 400 }
         );
       }
 
-      if (!Number.isFinite(effectivePrice) || effectivePrice <= 0) {
+      const authoritativePrice = Number(dbProd.selling_price);
+      if (!Number.isFinite(authoritativePrice) || authoritativePrice <= 0) {
         return NextResponse.json(
-          { valid: false, error: 'Invalid item price detected.' },
+          { valid: false, error: 'Invalid item price detected in database.' },
           { status: 400 }
         );
       }
 
-      computedSubtotal += effectivePrice * item.quantity;
+      computedSubtotal += authoritativePrice * item.quantity;
     }
 
     return NextResponse.json({
@@ -70,9 +97,10 @@ export async function POST(request: Request) {
       platformFee: PLATFORM_FEE_INR,
       totalAmount: computedSubtotal + PLATFORM_FEE_INR,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Order validation failed.';
     return NextResponse.json(
-      { valid: false, error: err?.message || 'Order validation failed.' },
+      { valid: false, error: message },
       { status: 500 }
     );
   }

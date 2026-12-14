@@ -3,52 +3,52 @@
 @tailwind utilities;
 
 :root {
-  /* Light Mode — PunarNova Forest Design System */
-  --primary: #123D2B;          /* Primary Forest */
-  --primary-hover: #1E6B49;    /* Emerald Green */
-  --primary-foreground: #F5F7F2;
-  --primary-soft: #DDF3E5;     /* Mint */
-  --secondary: #2D8A5B;        /* Secondary Green */
-  --accent-sage: #2D8A5B;
-  --gold-accent: #E7B85C;      /* Gold Accent */
+  /* Light Mode — PunarNova Refined Emerald System */
+  --primary: #14533B;          /* Rich Forest Emerald */
+  --primary-hover: #1C6E4E;    /* Vibrant Emerald Hover */
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #E0F3E8;     /* Crisp Mint Highlight */
+  --secondary: #228B5D;        /* Accent Emerald */
+  --accent-sage: #3B8F6B;
+  --gold-accent: #D99B26;      /* Warm Amber Gold */
 
-  --background: #F5F7F2;       /* Light Background */
+  --background: #F4F7F5;       /* Clean Soft Sage Canvas */
   --sidebar: #FFFFFF;
-  --surface: #FFFFFF;          /* Card Background Light */
-  --surface-secondary: #DDF3E5;
+  --surface: #FFFFFF;          /* Elevated Card Surface */
+  --surface-secondary: #EDF2EE;/* Subtle Neutral-Sage Surface */
 
-  --heading: #17231D;          /* Primary Text Light */
-  --body-text: #17231D;
-  --muted-text: #75847A;       /* Muted Text */
-  --border: #DCE5DD;           /* Border */
+  --heading: #102119;          /* Deep Forest Ink */
+  --body-text: #22352C;        /* High-Legibility Body Text */
+  --muted-text: #5B6E63;       /* Accessible Muted Slate-Sage */
+  --border: #D9E4DC;           /* Crisp Subtle Border */
 
-  --success: #2D8A5B;
-  --warning: #E7B85C;
+  --success: #1F8A5B;
+  --warning: #D99B26;
   --error: #DC2626;
 }
 
 .dark {
-  /* Dark Mode — PunarNova Forest Design System */
-  --primary: #2D8A5B;          /* Secondary Green */
-  --primary-hover: #1E6B49;    /* Emerald Green */
-  --primary-foreground: #F5F7F2;
-  --primary-soft: rgba(45, 138, 91, 0.20);
-  --secondary: #2D8A5B;
-  --accent-sage: #2D8A5B;
-  --gold-accent: #E7B85C;
+  /* Dark Mode — PunarNova Deep Emerald Slate */
+  --primary: #229463;          /* Luminous Emerald */
+  --primary-hover: #2BAE75;    /* Brighter Emerald Hover */
+  --primary-foreground: #F4FBF7;
+  --primary-soft: rgba(34, 148, 99, 0.18);
+  --secondary: #34B57D;
+  --accent-sage: #34B57D;
+  --gold-accent: #EAB348;
 
-  --background: #17231D;       /* Dark Background */
-  --sidebar: #123D2B;          /* Primary Forest */
-  --surface: #213329;          /* Card Background Dark */
-  --surface-secondary: #17231D;
+  --background: #0B1410;       /* Deep Forest Obsidian */
+  --sidebar: #0F1B16;          /* Elevated Sidebar Surface */
+  --surface: #14241C;          /* Card Surface Dark */
+  --surface-secondary: #1B2F25;/* Inner Surface Dark */
 
-  --heading: #F5F7F2;          /* Primary Text Dark */
-  --body-text: #F5F7F2;
-  --muted-text: #9CAFA3;
-  --border: #2E4739;
+  --heading: #F1F7F4;          /* Crisp Off-White Heading */
+  --body-text: #D7E4DC;        /* Soft Readable Body */
+  --muted-text: #8DA496;       /* Balanced Muted Text */
+  --border: #233B2F;           /* Subtle Dark Emerald Border */
 
   --success: #4ADE80;
-  --warning: #E7B85C;
+  --warning: #EAB348;
   --error: #F87171;
 }
 

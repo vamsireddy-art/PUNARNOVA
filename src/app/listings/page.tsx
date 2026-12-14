@@ -41,10 +41,10 @@ export default function MyListingsPage() {
   const myProducts = isAdmin
     ? products
     : products.filter(
-        (p) =>
-          p.sellerId === currentUser.id ||
-          (currentUser.fullName && p.sellerName.toLowerCase() === currentUser.fullName.toLowerCase())
-      );
+      (p) =>
+        p.sellerId === currentUser.id ||
+        (currentUser.fullName && p.sellerName.toLowerCase() === currentUser.fullName.toLowerCase())
+    );
 
   const currentListed = myProducts.filter((p) => p.status === 'available');
   const deletedListed = myProducts.filter((p) => p.status !== 'available');
@@ -103,11 +103,10 @@ export default function MyListingsPage() {
             key={tab.key}
             type="button"
             onClick={() => setFilter(tab.key)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-              filter === tab.key
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${filter === tab.key
                 ? 'bg-primary text-primary-foreground border-primary shadow-soft'
                 : 'bg-surface text-body border-border hover:bg-surface-secondary hover:text-heading'
-            }`}
+              }`}
           >
             {tab.label}
           </button>
@@ -165,15 +164,21 @@ export default function MyListingsPage() {
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  disabled={deletingId === product.id}
-                  onClick={() => handleDelete(product.id, product.title)}
-                  className="w-full py-2 px-3 rounded-xl border border-error/30 text-error hover:bg-error/10 text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{deletingId === product.id ? 'Deleting...' : 'Delete Permanently'}</span>
-                </button>
+                {product.status === 'archived' ? (
+                  <div className="w-full py-2 px-3 rounded-xl border border-border bg-surface-secondary text-muted text-xs font-medium text-center">
+                    Archived (Order History Preserved)
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={deletingId === product.id}
+                    onClick={() => handleDelete(product.id, product.title)}
+                    className="w-full py-2 px-3 rounded-xl border border-error/30 text-error hover:bg-error/10 text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{deletingId === product.id ? 'Deleting...' : 'Delete Permanently'}</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>

@@ -78,6 +78,27 @@ export async function DELETE(
     }
 
     if ((orderCount || 0) > 0) {
+      if (session.role === 'admin') {
+        const { error: archiveErr } = await sb
+          .from('products')
+          .update({ status: 'archived' })
+          .eq('id', productId);
+
+        if (archiveErr) {
+          return NextResponse.json(
+            { success: false, error: `Failed to archive listing: ${archiveErr.message}` },
+            { status: 500 }
+          );
+        }
+
+        return NextResponse.json({
+          success: true,
+          archived: true,
+          deletedId: productId,
+          message: 'Listing archived (linked order history preserved).',
+        });
+      }
+
       return NextResponse.json(
         {
           success: false,

@@ -23,7 +23,7 @@ export async function GET() {
 
     const [{ data: instRows, error: instErr }, products] = await Promise.all([
       sb.from('institutions').select('*').order('name', { ascending: true }),
-      fetchAllProductsFromSupabase(false),
+      fetchAllProductsFromSupabase(session?.role === 'admin'),
     ]);
 
     if (instErr) {

@@ -192,11 +192,16 @@ function useAppStoreState() {
       const data = await res.json();
       if (!res.ok || !data.success) {
         const err = data.error || 'Failed to delete product.';
-        setSyncError(err);
         return { success: false, error: err };
       }
 
-      setProductsState((prev) => prev.filter((p) => p.id !== productId));
+      if (data.archived) {
+        setProductsState((prev) =>
+          prev.map((p) => (p.id === productId ? { ...p, status: 'archived' } : p))
+        );
+      } else {
+        setProductsState((prev) => prev.filter((p) => p.id !== productId));
+      }
       setCartState((prev) => prev.filter((c) => c.product.id !== productId));
       setWishlistState((prev) => prev.filter((id) => id !== productId));
       await refreshStore();

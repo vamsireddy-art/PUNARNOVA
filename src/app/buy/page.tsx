@@ -180,6 +180,7 @@ function BuyMarketplaceContent() {
           return false;
         }
 
+        if (p.status === 'archived' || p.status === 'delisted') return false;
         if (exchangeOnly && !p.isExchangeAvailable) return false;
         if (p.sellingPrice > maxPrice) return false;
         if (verifiedOnly && p.sellerVerificationStatus !== 'verified') return false;

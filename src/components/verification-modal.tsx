@@ -86,6 +86,7 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
       institutionName: currentInst?.name || 'Campus Community',
       documentType: docType,
       documentUrl: documentDataUrl || 'institutional_email_verified',
+      documentNumber: idNumber.trim(),
       verifiedLegalName: legalName,
       nameMatchScore: score,
     });
@@ -238,33 +239,35 @@ export function VerificationModal({ isOpen, onClose, onSuccess }: VerificationMo
                 />
               </div>
 
-              {/* Upload Dropzone */}
-              <div>
-                <label className="block font-bold text-body mb-1">
-                  Upload Photo of Student ID Card (Front)
-                </label>
-                <label className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-surface-secondary/60 hover:bg-primary-soft/50 transition">
-                  <Upload className="w-6 h-6 text-muted mb-1" />
-                  <span className="text-xs font-semibold text-body">
-                    {isUploading ? 'Uploading securely to Supabase Storage...' : fileName ? fileName : 'Click to select JPG, PNG, or WebP'}
-                  </span>
-                  <span className="text-[10px] text-muted mt-0.5">
-                    Ensure name, photo, and roll number are legible (Max 5 MB)
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
-                {uploadError && (
-                  <p className="mt-1.5 text-[11px] font-semibold text-error flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{uploadError}</span>
-                  </p>
-                )}
-              </div>
+              {/* Upload Dropzone (only required for Student ID Card upload) */}
+              {docType !== 'institutional_email' && (
+                <div>
+                  <label className="block font-bold text-body mb-1">
+                    Upload Photo of Student ID Card (Front)
+                  </label>
+                  <label className="border-2 border-dashed border-border hover:border-primary rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer bg-surface-secondary/60 hover:bg-primary-soft/50 transition">
+                    <Upload className="w-6 h-6 text-muted mb-1" />
+                    <span className="text-xs font-semibold text-body">
+                      {isUploading ? 'Uploading securely to Supabase Storage...' : fileName ? fileName : 'Click to select JPG, PNG, or WebP'}
+                    </span>
+                    <span className="text-[10px] text-muted mt-0.5">
+                      Ensure name, photo, and roll number are legible (Max 5 MB)
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {uploadError && (
+                    <p className="mt-1.5 text-[11px] font-semibold text-error flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{uploadError}</span>
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="pt-2">
                 <button

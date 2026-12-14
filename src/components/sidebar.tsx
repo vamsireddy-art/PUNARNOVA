@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -11,6 +11,7 @@ import {
   Heart,
   PlusCircle,
   Package,
+  PackageCheck,
   ClipboardList,
   Repeat,
   User,
@@ -28,10 +29,21 @@ import { useAppStore } from '@/lib/store';
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, logout, cart, wishlist } = useAppStore();
+  const { currentUser, logout, cart, wishlist, orders, isInitialized } = useAppStore();
   const [collapsed, setCollapsed] = useState(false);
 
+  const isHydratingAuth = !isInitialized && !currentUser;
+
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const incomingPendingCount = currentUser
+    ? orders.filter(
+        (o) =>
+          (o.sellerId === currentUser.id ||
+            o.items.some((item) => item.product?.sellerId === currentUser.id)) &&
+          o.orderStatus !== 'completed' &&
+          o.orderStatus !== 'cancelled'
+      ).length
+    : 0;
   const isAdmin = currentUser?.role === 'admin';
 
   const navItems: { label: string; href: string; icon: any; badge?: number }[] = isAdmin
@@ -46,12 +58,13 @@ export function Sidebar() {
     : [
         { label: 'Dashboard', href: '/', icon: LayoutDashboard },
         { label: 'Explore Marketplace', href: '/buy', icon: Store },
-        { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
-        { label: 'Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
         { label: 'Sell Products', href: '/sell', icon: PlusCircle },
         { label: 'My Listings', href: '/listings', icon: Package },
-        { label: 'Orders', href: '/orders', icon: ClipboardList },
         { label: 'Smart Swap', href: '/exchange', icon: Repeat },
+        { label: 'Orders', href: '/seller-orders', icon: PackageCheck, badge: incomingPendingCount },
+        { label: 'My Cart', href: '/cart', icon: ShoppingCart, badge: cartCount },
+        { label: 'My Wishlist', href: '/wishlist', icon: Heart, badge: wishlist.length },
+        { label: 'My Orders', href: '/orders', icon: ClipboardList },
         { label: 'Profile', href: '/profile', icon: User },
         { label: 'Settings', href: '/settings', icon: Settings },
       ];
@@ -70,28 +83,7 @@ export function Sidebar() {
       {/* Brand Header */}
       <div className="h-16 px-3.5 flex items-center justify-between border-b border-border">
         <Link href="/" className="flex items-center gap-2 min-w-0">
-          {collapsed ? (
-            <div className="w-9 h-9 rounded-xl overflow-hidden bg-[#06110A] border border-border flex items-center justify-center shrink-0 p-1 shadow-xs">
-              <Image
-                src="/logo.png"
-                alt="PunarNova"
-                width={40}
-                height={14}
-                className="w-full h-auto object-contain"
-              />
-            </div>
-          ) : (
-            <div className="h-10 px-2.5 py-1 rounded-xl overflow-hidden bg-[#06110A] border border-border flex items-center justify-center shrink-0 shadow-xs">
-              <Image
-                src="/logo.png"
-                alt="PunarNova — Reuse More. Waste Less."
-                width={150}
-                height={44}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </div>
-          )}
+          <BrandLogo compact={collapsed} size="md" />
         </Link>
 
         <button
@@ -104,74 +96,89 @@ export function Sidebar() {
         </button>
       </div>
 
-        {/* Navigation Links */}
+      {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const baseHref = item.href.split('?')[0];
-          const isActive =
-            item.href === '/'
-              ? pathname === '/'
-              : !item.href.includes('?') && (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
+        {isHydratingAuth ? (
+          <div className="space-y-2 px-1">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-9 rounded-xl bg-surface-secondary/70 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          <>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const baseHref = item.href.split('?')[0];
+              const isActive =
+                item.href === '/'
+                  ? pathname === '/'
+                  : !item.href.includes('?') && (pathname === baseHref || pathname.startsWith(`${baseHref}/`));
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
-                isActive
-                  ? 'bg-primary-soft text-primary font-semibold shadow-soft'
-                  : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Icon className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-primary' : 'text-muted'}`} />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </div>
-              {!collapsed && 'badge' in item && item.badge !== undefined && item.badge > 0 && (
-                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-primary text-primary-foreground">
-                  {item.badge}
-                </span>
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={collapsed ? item.label : undefined}
+                  className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
+                    isActive
+                      ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                      : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-primary' : 'text-muted'}`} />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </div>
+                  {!collapsed && 'badge' in item && item.badge !== undefined && item.badge > 0 && (
+                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-primary text-primary-foreground">
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+
+            {/* Impact Ledger & Admin Console Section */}
+            <div className="pt-3 mt-3 border-t border-border space-y-1">
+              <Link
+                href="/sustainability"
+                title={collapsed ? 'Impact Ledger' : undefined}
+                className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
+                  pathname === '/sustainability'
+                    ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                    : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
+                }`}
+              >
+                <Leaf className="w-4 h-4 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110" />
+                {!collapsed && <span className="truncate">Impact Ledger</span>}
+              </Link>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  title={collapsed ? 'Admin Console' : undefined}
+                  className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
+                    pathname === '/admin'
+                      ? 'bg-primary-soft text-primary font-semibold shadow-soft'
+                      : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
+                  }`}
+                >
+                  <ShieldCheck className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${pathname === '/admin' ? 'text-primary' : 'text-muted'}`} />
+                  {!collapsed && <span className="truncate">Admin Console</span>}
+                </Link>
               )}
-            </Link>
-          );
-        })}
-
-        {/* Impact Ledger & Admin Console Section */}
-        <div className="pt-3 mt-3 border-t border-border space-y-1">
-          <Link
-            href="/sustainability"
-            title={collapsed ? 'Impact Ledger' : undefined}
-            className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
-              pathname === '/sustainability'
-                ? 'bg-primary-soft text-primary font-semibold shadow-soft'
-                : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
-            }`}
-          >
-            <Leaf className="w-4 h-4 shrink-0 text-primary transition-transform duration-200 group-hover:scale-110" />
-            {!collapsed && <span className="truncate">Impact Ledger</span>}
-          </Link>
-          {isAdmin && (
-            <Link
-              href="/admin"
-              title={collapsed ? 'Admin Console' : undefined}
-              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200 ease-out ${
-                pathname === '/admin'
-                  ? 'bg-primary-soft text-primary font-semibold shadow-soft'
-                  : 'text-body hover:bg-surface hover:text-heading hover:translate-x-1 font-medium'
-              }`}
-            >
-              <ShieldCheck className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${pathname === '/admin' ? 'text-primary' : 'text-muted'}`} />
-              {!collapsed && <span className="truncate">Admin Console</span>}
-            </Link>
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </nav>
 
       {/* Bottom User & Logout Section */}
       <div className="p-3 border-t border-border space-y-2">
-        {currentUser ? (
+        {isHydratingAuth ? (
+          <div className="h-10 rounded-xl bg-surface-secondary/70 animate-pulse" />
+        ) : currentUser ? (
           <button
             type="button"
             onClick={handleLogout}

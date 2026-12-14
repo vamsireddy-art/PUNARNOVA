@@ -102,10 +102,36 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Mark ordered products as reserved/sold & clear user's cart
+    // Decrement product stock and mark as sold only when remaining stock reaches 0
     const productIds = orderItemsPayload.map((it: any) => it.product_id).filter(Boolean);
     if (productIds.length > 0) {
-      await sb.from('products').update({ status: 'sold' }).in('id', productIds);
+      const { data: prodRows } = await sb
+        .from('products')
+        .select('id, stock')
+        .in('id', productIds);
+
+      const stockById = new Map(
+        (prodRows || []).map((p: { id: string; stock?: number | null }) => [
+          p.id,
+          Math.max(1, Number(p.stock ?? 1)),
+        ])
+      );
+
+      for (const item of orderItemsPayload) {
+        if (!item.product_id) continue;
+        const currentStock = stockById.get(item.product_id) ?? 1;
+        const orderedQty = Math.max(1, Number(item.quantity || 1));
+        const remainingStock = Math.max(0, currentStock - orderedQty);
+        stockById.set(item.product_id, remainingStock);
+
+        await sb
+          .from('products')
+          .update({
+            stock: remainingStock,
+            status: remainingStock > 0 ? 'available' : 'sold',
+          })
+          .eq('id', item.product_id);
+      }
     }
 
     const { data: cartRow } = await sb

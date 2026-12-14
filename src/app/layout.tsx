@@ -24,8 +24,9 @@ export const metadata: Metadata = {
   description:
     'Student-focused second-hand educational marketplace. Buy, sell, and swap textbooks, calculators, stationery, and electronics within your campus.',
   icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
+    icon: '/favicon.jpg',
+    shortcut: '/favicon.jpg',
+    apple: '/favicon.jpg',
   },
 };
 

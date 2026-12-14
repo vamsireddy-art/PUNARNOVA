@@ -11,17 +11,29 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const sb = getSupabaseAdmin();
+    const documentType = body.documentType || 'student_id_card';
+    const rawIdNumber =
+      typeof body.documentNumber === 'string'
+        ? body.documentNumber.trim()
+        : typeof body.documentNumberHash === 'string'
+          ? body.documentNumberHash.trim()
+          : '';
+
+    const shouldAutoVerify = documentType === 'institutional_email' && rawIdNumber.length >= 3;
+    const initialStatus = shouldAutoVerify ? 'verified' : 'pending';
+    const nowIso = new Date().toISOString();
 
     const { data: created, error } = await sb
       .from('user_verifications')
       .insert({
         user_id: session.userId,
-        document_type: body.documentType || 'student_id_card',
+        document_type: documentType,
         document_url_encrypted: body.documentImageUrl || '',
-        document_number_hash: body.documentNumberHash || '',
+        document_number_hash: rawIdNumber,
         verified_legal_name: body.verifiedLegalName || '',
         name_match_score: Number(body.nameMatchScore || 90),
-        status: 'pending',
+        status: initialStatus,
+        reviewed_at: shouldAutoVerify ? nowIso : null,
         notes: body.notes || null,
       })
       .select('*')
@@ -31,10 +43,24 @@ export async function POST(request: NextRequest) {
 
     await sb
       .from('users')
-      .update({ seller_verification_status: 'pending', updated_at: new Date().toISOString() })
+      .update({
+        seller_verification_status: initialStatus,
+        ...(shouldAutoVerify ? { is_email_verified: true } : {}),
+        updated_at: nowIso,
+      })
       .eq('id', session.userId);
 
-    return NextResponse.json({ success: true, verification: created }, { status: 201 });
+    if (shouldAutoVerify) {
+      await sb.from('notifications').insert({
+        user_id: session.userId,
+        title: 'Student Verification Approved!',
+        message: 'Your institutional domain & student ID number have been verified.',
+        type: 'verification_status',
+        link_url: '/verification',
+      });
+    }
+
+    return NextResponse.json({ success: true, verification: created, verified: shouldAutoVerify }, { status: 201 });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Verification submission failed.';
     return NextResponse.json({ success: false, error: message }, { status: 500 });

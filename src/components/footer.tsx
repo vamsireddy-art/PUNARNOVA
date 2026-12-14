@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { BrandLogo } from '@/components/brand-logo';
 import { ShieldCheck, Leaf } from 'lucide-react';
 
 export function Footer() {
@@ -10,15 +10,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           {/* Brand & Purpose */}
           <div className="space-y-3">
-            <div className="inline-flex items-center px-3 py-1.5 rounded-xl overflow-hidden border border-border bg-[#06110A]">
-              <Image
-                src="/logo.png"
-                alt="PunarNova — Reuse More. Waste Less."
-                width={156}
-                height={48}
-                className="h-9 w-auto object-contain"
-              />
-            </div>
+            <BrandLogo size="md" />
             <p className="text-muted leading-relaxed text-xs">
               Student-focused second-hand educational marketplace. Buy, sell, and swap verified textbooks, calculators, and lab tools within your campus.
             </p>

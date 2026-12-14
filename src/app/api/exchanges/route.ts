@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromCookies } from '@/lib/session';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(request: NextRequest) {
   try {
     const session = getSessionFromCookies();
@@ -10,15 +12,24 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const targetProductId = typeof body.targetProductId === 'string' ? body.targetProductId : '';
-    const offeredProductId = typeof body.offeredProductId === 'string' ? body.offeredProductId : targetProductId;
-    const ownerId = typeof body.ownerId === 'string' ? body.ownerId : '';
-    const notes = typeof body.notes === 'string' ? body.notes : '';
+    const targetProductId = typeof body.targetProductId === 'string' ? body.targetProductId.trim() : '';
+    const rawOfferedProductId = typeof body.offeredProductId === 'string' ? body.offeredProductId.trim() : '';
+    const offeredProductTitle =
+      typeof body.offeredProductTitle === 'string' ? body.offeredProductTitle.trim() : '';
+    const ownerId = typeof body.ownerId === 'string' ? body.ownerId.trim() : '';
+    const rawNotes = typeof body.notes === 'string' ? body.notes.trim() : '';
     const handoverSpot = typeof body.handoverSpot === 'string' ? body.handoverSpot : 'Central Library Foyer';
 
-    if (!targetProductId || !ownerId) {
-      return NextResponse.json({ success: false, error: 'targetProductId and ownerId are required.' }, { status: 400 });
+    if (!targetProductId || !UUID_REGEX.test(targetProductId) || !ownerId || !UUID_REGEX.test(ownerId)) {
+      return NextResponse.json({ success: false, error: 'Valid targetProductId and ownerId are required.' }, { status: 400 });
     }
+
+    const hasValidOfferedUuid = UUID_REGEX.test(rawOfferedProductId);
+    const offeredProductId = hasValidOfferedUuid ? rawOfferedProductId : targetProductId;
+    const notes =
+      !hasValidOfferedUuid && offeredProductTitle
+        ? `[Offered: ${offeredProductTitle}]${rawNotes ? ` ${rawNotes}` : ''}`
+        : rawNotes;
 
     const sb = getSupabaseAdmin();
     const { data: created, error } = await sb
@@ -85,6 +96,28 @@ export async function PATCH(request: NextRequest) {
       .eq('id', exchangeId);
 
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+
+    if (status === 'accepted' || status === 'declined' || status === 'completed') {
+      const notifyUserId = ex.requester_id === session.userId ? ex.owner_id : ex.requester_id;
+      await sb.from('notifications').insert({
+        user_id: notifyUserId,
+        title:
+          status === 'accepted'
+            ? 'Swap Request Accepted!'
+            : status === 'completed'
+              ? 'Swap Handover Completed!'
+              : 'Swap Request Declined',
+        message:
+          status === 'accepted'
+            ? 'The seller accepted your swap request. Open Smart Swap to contact them and arrange handover.'
+            : status === 'completed'
+              ? 'Your peer swap handover has been marked as completed.'
+              : 'Your swap proposal was declined by the seller.',
+        type: 'exchange_status',
+        link_url: '/exchange',
+      });
+    }
+
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update exchange.';

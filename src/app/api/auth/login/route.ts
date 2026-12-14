@@ -68,12 +68,18 @@ export async function POST(request: NextRequest) {
       const { data: authCheck } = await sbAdmin.auth.admin.getUserById(existingProfile.id);
 
       if (!authCheck?.user) {
-        const isInitialAdminSeed =
-          targetEmail === 'admin@punarnova.in' && password === 'Admin@PunarNova2026';
-        const isServerResetPassword =
-          !isInitialAdminSeed && (await verifyResetPassword(targetEmail, password));
+        if (password.length < 6) {
+          return NextResponse.json(
+            { success: false, error: 'Password must be at least 6 characters.' },
+            { status: 400 }
+          );
+        }
 
-        if (isInitialAdminSeed || isServerResetPassword) {
+        const isAdminAccount = targetEmail === 'admin@punarnova.in';
+        const isInitialAdminSeed = isAdminAccount && password === 'Admin@PunarNova2026';
+        const isServerResetPassword = await verifyResetPassword(targetEmail, password);
+
+        if (!isAdminAccount || isInitialAdminSeed || isServerResetPassword) {
           const { data: createdAuth, error: createErr } = await sbAdmin.auth.admin.createUser({
             id: existingProfile.id,
             email: targetEmail,
@@ -84,15 +90,6 @@ export async function POST(request: NextRequest) {
           if (!createErr && createdAuth.user) {
             authenticatedUserId = createdAuth.user.id;
           }
-        } else {
-          return NextResponse.json(
-            {
-              success: false,
-              error:
-                'This account needs a one-time cloud password setup. Please click "Forgot Password?" below to set your password for all devices.',
-            },
-            { status: 401 }
-          );
         }
       }
     }

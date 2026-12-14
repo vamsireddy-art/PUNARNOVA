@@ -69,6 +69,7 @@ export default function DashboardPage() {
     productReports,
     wishlist,
     environmentalStats,
+    isInitialized,
   } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [adminUserStats, setAdminUserStats] = useState<{ total: number; verified: number } | null>(null);
@@ -155,6 +156,14 @@ export default function DashboardPage() {
   const topCategories = Object.entries(categoryCounts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
+
+  if (!isInitialized && !currentUser) {
+    return (
+      <div className="max-w-5xl mx-auto py-16 text-center text-xs text-muted">
+        Loading dashboard...
+      </div>
+    );
+  }
 
   if (isAdmin) {
     return (

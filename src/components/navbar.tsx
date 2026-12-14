@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { BrandLogo } from '@/components/brand-logo';
 import { useRouter, usePathname } from 'next/navigation';
 import {
   ShoppingBag,
@@ -19,6 +19,7 @@ import {
   Settings,
   LogOut,
   Package,
+  PackageCheck,
   ClipboardList,
   Repeat,
   Heart,
@@ -42,6 +43,7 @@ export function Navbar() {
     cart,
     notifications,
     markNotificationsAsRead,
+    isInitialized,
   } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,15 +122,7 @@ export function Navbar() {
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Brand */}
         <Link href="/" className="md:hidden flex items-center shrink-0">
-          <div className="h-9 px-2 py-1 rounded-xl overflow-hidden border border-border bg-[#06110A] flex items-center justify-center">
-            <Image
-              src="/logo.png"
-              alt="PunarNova"
-              width={120}
-              height={36}
-              className="h-7 w-auto object-contain"
-            />
-          </div>
+          <BrandLogo size="sm" />
         </Link>
 
         {/* Campus Selector Dropdown */}
@@ -338,7 +332,9 @@ export function Navbar() {
         </Link>
 
         {/* User Avatar / Sign In */}
-        {currentUser ? (
+        {!isInitialized && !currentUser ? (
+          <div className="hidden sm:block w-24 h-8 rounded-xl bg-surface-secondary/70 animate-pulse" />
+        ) : currentUser ? (
           <div className="relative" ref={userMenuRef}>
             <button
               type="button"
@@ -388,6 +384,14 @@ export function Navbar() {
                 >
                   <ClipboardList className="w-4 h-4 text-primary" />
                   <span>My Orders</span>
+                </Link>
+                <Link
+                  href="/seller-orders"
+                  onClick={() => setShowUserMenu(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-secondary text-body hover:text-heading"
+                >
+                  <PackageCheck className="w-4 h-4 text-primary" />
+                  <span>Orders (For My Products)</span>
                 </Link>
                 <Link
                   href="/settings"
@@ -454,7 +458,8 @@ export function Navbar() {
               { label: 'My Listings', href: '/listings', icon: Package },
               { label: 'My Cart', href: '/cart', icon: ShoppingBag },
               { label: 'Wishlist', href: '/wishlist', icon: Heart },
-              { label: 'Orders', href: '/orders', icon: ClipboardList },
+              { label: 'My Orders', href: '/orders', icon: ClipboardList },
+              { label: 'Orders', href: '/seller-orders', icon: PackageCheck },
               { label: 'Smart Swap', href: '/exchange', icon: Repeat },
               { label: 'Profile', href: '/profile', icon: UserIcon },
               { label: 'Settings', href: '/settings', icon: Settings },

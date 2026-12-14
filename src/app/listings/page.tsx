@@ -12,7 +12,7 @@ export default function MyListingsPage() {
   const { currentUser, products, deleteProduct, syncError, isInitialized } = useAppStore();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'active' | 'deleted'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'sold' | 'deleted'>('all');
 
   if (!isInitialized) {
     return (
@@ -47,7 +47,8 @@ export default function MyListingsPage() {
     );
 
   const currentListed = myProducts.filter((p) => p.status === 'available');
-  const deletedListed = myProducts.filter((p) => p.status !== 'available');
+  const soldListed = myProducts.filter((p) => p.status === 'sold' || p.status === 'reserved');
+  const deletedListed = myProducts.filter((p) => p.status === 'delisted' || p.status === 'archived');
 
   const handleDelete = async (productId: string, title: string) => {
     setActionError(null);
@@ -70,7 +71,7 @@ export default function MyListingsPage() {
             {isAdmin ? 'All Listings' : 'My Listings'}
           </h1>
           <p className="text-sm text-muted mt-1">
-            {currentListed.length} current {currentListed.length === 1 ? 'listing' : 'listings'} • {deletedListed.length} deleted
+            {currentListed.length} active • {soldListed.length} sold / ordered • {deletedListed.length} deleted
             {isAdmin ? ' across all users' : ''}
           </p>
         </div>
@@ -97,7 +98,8 @@ export default function MyListingsPage() {
         {[
           { key: 'all' as const, label: `All (${myProducts.length})` },
           { key: 'active' as const, label: `Current Active (${currentListed.length})` },
-          { key: 'deleted' as const, label: `Deleted / Inactive (${deletedListed.length})` },
+          { key: 'sold' as const, label: `Sold / Ordered (${soldListed.length})` },
+          { key: 'deleted' as const, label: `Deleted / Archived (${deletedListed.length})` },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -117,9 +119,11 @@ export default function MyListingsPage() {
         const displayedProducts =
           filter === 'active'
             ? currentListed
-            : filter === 'deleted'
-              ? deletedListed
-              : myProducts;
+            : filter === 'sold'
+              ? soldListed
+              : filter === 'deleted'
+                ? deletedListed
+                : myProducts;
 
         if (displayedProducts.length === 0) {
           return (
@@ -128,26 +132,30 @@ export default function MyListingsPage() {
               title={
                 filter === 'active'
                   ? 'No Current Active Listings'
-                  : filter === 'deleted'
-                    ? 'No Deleted / Inactive Listings'
-                    : 'No Listings Found'
+                  : filter === 'sold'
+                    ? 'No Sold or Ordered Listings'
+                    : filter === 'deleted'
+                      ? 'No Deleted / Archived Listings'
+                      : 'No Listings Found'
               }
               description={
-                filter === 'deleted'
-                  ? 'Deleted, sold, or inactive listings will appear here.'
-                  : isAdmin
-                    ? 'There are currently no listings from any users.'
-                    : 'Turn your previous semester textbooks, calculators, and lab equipment into cash or swap them with campus peers.'
+                filter === 'sold'
+                  ? 'Listings that have been ordered or sold to buyers will appear here.'
+                  : filter === 'deleted'
+                    ? 'Deleted or archived listings will appear here.'
+                    : isAdmin
+                      ? 'There are currently no listings from any users.'
+                      : 'Turn your previous semester textbooks, calculators, and lab equipment into cash or swap them with campus peers.'
               }
               actionLabel={
-                filter === 'deleted'
+                filter === 'deleted' || filter === 'sold'
                   ? 'View Current Active Listings'
                   : isAdmin
                     ? undefined
                     : 'List Your First Product'
               }
-              actionHref={filter === 'deleted' ? undefined : isAdmin ? undefined : '/sell'}
-              onAction={filter === 'deleted' ? () => setFilter('active') : undefined}
+              actionHref={filter === 'deleted' || filter === 'sold' ? undefined : isAdmin ? undefined : '/sell'}
+              onAction={filter === 'deleted' || filter === 'sold' ? () => setFilter('active') : undefined}
             />
           );
         }
@@ -168,6 +176,13 @@ export default function MyListingsPage() {
                   <div className="w-full py-2 px-3 rounded-xl border border-border bg-surface-secondary text-muted text-xs font-medium text-center">
                     Archived (Order History Preserved)
                   </div>
+                ) : (product.status === 'sold' || product.status === 'reserved') && !isAdmin ? (
+                  <Link
+                    href="/seller-orders"
+                    className="w-full py-2 px-3 rounded-xl border border-primary/30 bg-primary-soft text-primary hover:bg-primary hover:text-primary-foreground text-xs font-semibold text-center transition"
+                  >
+                    Ordered — Manage in Orders
+                  </Link>
                 ) : (
                   <button
                     type="button"
@@ -205,14 +220,29 @@ export default function MyListingsPage() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold font-heading text-heading">
-                    Deleted / Inactive Listings ({deletedListed.length})
+                    Sold / Ordered Listings ({soldListed.length})
+                  </h2>
+                </div>
+                {soldListed.length > 0 ? (
+                  renderProductGrid(soldListed)
+                ) : (
+                  <p className="text-sm text-muted bg-surface border border-border rounded-xl p-4">
+                    No sold or ordered listings yet.
+                  </p>
+                )}
+              </section>
+
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold font-heading text-heading">
+                    Deleted / Archived Listings ({deletedListed.length})
                   </h2>
                 </div>
                 {deletedListed.length > 0 ? (
                   renderProductGrid(deletedListed)
                 ) : (
                   <p className="text-sm text-muted bg-surface border border-border rounded-xl p-4">
-                    No deleted or inactive listings.
+                    No deleted or archived listings.
                   </p>
                 )}
               </section>

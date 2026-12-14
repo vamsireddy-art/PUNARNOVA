@@ -157,6 +157,7 @@ export async function POST(request: Request) {
       is_exchange_available: Boolean(body.isExchangeAvailable),
       pickup_location_notes: body.pickupLocationNotes || 'Campus Peer Handover Point',
       delivery_available: Boolean(body.deliveryAvailable),
+      stock: Math.max(1, Math.min(20, Math.floor(Number(body.stock) || 1))),
       status: 'available',
     };
 

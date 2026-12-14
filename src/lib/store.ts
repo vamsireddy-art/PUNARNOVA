@@ -26,6 +26,30 @@ import {
 } from '@/types';
 
 const UI_CAMPUS_PREF_KEY = 'punarnova_selected_campus_id';
+const CACHED_USER_KEY = 'punarnova_cached_user';
+
+function readCachedUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CACHED_USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user: User | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (user) {
+      localStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(CACHED_USER_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function useAppStoreState() {
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
@@ -56,7 +80,9 @@ function useAppStoreState() {
 
       const insts: Institution[] = data.institutions || [];
       setAllInstitutionsState(insts);
-      setCurrentUserState(data.currentUser || null);
+      const authedUser = data.currentUser || null;
+      setCurrentUserState(authedUser);
+      writeCachedUser(authedUser);
       setProductsState(data.products || []);
       setCartState(data.cart || []);
       setWishlistState(data.wishlist || []);
@@ -91,11 +117,16 @@ function useAppStoreState() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const cached = readCachedUser();
+    if (cached) {
+      setCurrentUserState(cached);
+    }
     refreshStore();
   }, [refreshStore]);
 
   const setCurrentUser = (user: User | null) => {
     setCurrentUserState(user);
+    writeCachedUser(user);
   };
 
   const logout = async () => {
@@ -105,6 +136,7 @@ function useAppStoreState() {
       // Ignore network error on logout
     }
     setCurrentUserState(null);
+    writeCachedUser(null);
     setCartState([]);
     setWishlistState([]);
     setOrdersState([]);
@@ -396,6 +428,7 @@ function useAppStoreState() {
       body: JSON.stringify({
         targetProductId: exchangeData.targetProduct.id,
         offeredProductId: exchangeData.offeredProduct.id,
+        offeredProductTitle: exchangeData.offeredProduct.title,
         ownerId: exchangeData.ownerId,
         notes: exchangeData.notes,
         handoverSpot: exchangeData.handoverSpot,
@@ -531,7 +564,10 @@ function useAppStoreState() {
   }, [orders, exchanges]);
 
   const submitVerification = async (
-    req: Omit<VerificationRequest, 'id' | 'status' | 'createdAt' | 'submittedAt'> & { submittedAt?: string }
+    req: Omit<VerificationRequest, 'id' | 'status' | 'createdAt' | 'submittedAt'> & {
+      submittedAt?: string;
+      documentNumber?: string;
+    }
   ) => {
     const res = await fetch('/api/verifications', {
       method: 'POST',
@@ -539,6 +575,7 @@ function useAppStoreState() {
       body: JSON.stringify({
         documentType: req.documentType,
         documentImageUrl: req.documentUrl,
+        documentNumber: req.documentNumber,
         verifiedLegalName: req.verifiedLegalName,
         nameMatchScore: req.nameMatchScore,
       }),

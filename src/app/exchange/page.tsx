@@ -22,6 +22,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import { findTopSwapMatches } from '@/lib/swap-matcher';
 import { ProductExchange, Product } from '@/types';
+import { ChatModal } from '@/components/chat-modal';
 
 export default function ExchangeMarketplacePage() {
   const { products, currentUser, exchanges, proposeExchange, updateExchangeStatus, rateExchange, allInstitutions, selectedCampus } = useAppStore();
@@ -32,7 +33,17 @@ export default function ExchangeMarketplacePage() {
     selectedCampus ? 'my_campus' : 'all_campuses'
   );
   const [selectedTargetProduct, setSelectedTargetProduct] = useState<Product | null>(null);
+  const [selectedOfferedProductId, setSelectedOfferedProductId] = useState<string>('custom');
   const [myOfferedProductTitle, setMyOfferedProductTitle] = useState('');
+  const [chatProduct, setChatProduct] = useState<Product | null>(null);
+
+  const mySwapListings = useMemo(
+    () =>
+      currentUser
+        ? products.filter((p) => p.sellerId === currentUser.id && p.status === 'available')
+        : [],
+    [products, currentUser]
+  );
   const [exchangeNote, setExchangeNote] = useState('');
   const [handoverSpot, setHandoverSpot] = useState('Central Library Foyer');
   const [isSuccess, setIsSuccess] = useState(false);
@@ -72,12 +83,17 @@ export default function ExchangeMarketplacePage() {
     e.preventDefault();
     if (!selectedTargetProduct || !myOfferedProductTitle.trim()) return;
 
+    const chosenProduct =
+      selectedOfferedProductId !== 'custom'
+        ? mySwapListings.find((p) => p.id === selectedOfferedProductId)
+        : undefined;
+
     proposeExchange({
       requesterId: currentUser?.id || 'guest',
       requesterName: currentUser?.fullName || 'Student',
       requesterCampus: currentUser?.institutionName || selectedCampus?.name || 'Campus Partner',
-      offeredProduct: {
-        id: `offered-${Date.now()}`,
+      offeredProduct: chosenProduct || {
+        id: selectedTargetProduct.id,
         sellerId: currentUser?.id || 'guest',
         sellerName: currentUser?.fullName || 'Student',
         sellerVerificationStatus: currentUser?.verificationStatus || 'not_verified',
@@ -264,28 +280,48 @@ export default function ExchangeMarketplacePage() {
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   {ex.status === 'proposed' && (
                     <>
-                      <button
-                        onClick={() => updateExchangeStatus(ex.id, 'cancelled')}
-                        className="px-3 py-2 border border-border text-muted hover:text-rose-600 hover:border-rose-200 font-semibold rounded-xl transition"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => updateExchangeStatus(ex.id, 'declined')}
-                        className="px-3 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold rounded-xl transition"
-                      >
-                        Decline
-                      </button>
-                      <button
-                        onClick={() => updateExchangeStatus(ex.id, 'accepted')}
-                        className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition shadow-xs"
-                      >
-                        Accept Barter
-                      </button>
+                      {currentUser?.id === ex.ownerId ? (
+                        <>
+                          <button
+                            onClick={() => updateExchangeStatus(ex.id, 'declined')}
+                            className="px-3 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold rounded-xl transition"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            onClick={() => updateExchangeStatus(ex.id, 'accepted')}
+                            className="px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground font-bold rounded-xl transition shadow-xs"
+                          >
+                            Accept Swap
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl mr-auto">
+                            Waiting for {ex.ownerName} to review & accept
+                          </span>
+                          <button
+                            onClick={() => updateExchangeStatus(ex.id, 'cancelled')}
+                            className="px-3 py-2 border border-border text-muted hover:text-rose-600 hover:border-rose-200 font-semibold rounded-xl transition"
+                          >
+                            Cancel Request
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                   {ex.status === 'accepted' && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => setChatProduct(ex.targetProduct)}
+                        className="px-3.5 py-2 border border-primary/30 bg-primary-soft text-primary hover:bg-primary hover:text-primary-foreground font-bold rounded-xl transition flex items-center space-x-1.5 mr-auto"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>
+                          Contact {currentUser?.id === ex.ownerId ? ex.requesterName : ex.ownerName}
+                        </span>
+                      </button>
                       <button
                         onClick={() => updateExchangeStatus(ex.id, 'cancelled')}
                         className="px-3 py-2 border border-border text-muted hover:text-rose-600 font-semibold rounded-xl transition"
@@ -473,6 +509,30 @@ export default function ExchangeMarketplacePage() {
               </div>
             ) : (
               <form onSubmit={handleProposeSwap} className="space-y-4 text-xs">
+                {mySwapListings.length > 0 && (
+                  <div>
+                    <label className="block font-bold text-body mb-1">
+                      Select one of your listed items (optional)
+                    </label>
+                    <select
+                      value={selectedOfferedProductId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedOfferedProductId(val);
+                        const found = mySwapListings.find((item) => item.id === val);
+                        if (found) setMyOfferedProductTitle(found.title);
+                      }}
+                      className="w-full p-2.5 rounded-xl border border-border bg-surface text-heading"
+                    >
+                      <option value="custom">Enter a custom item below</option>
+                      {mySwapListings.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title} (₹{item.sellingPrice})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block font-bold text-body mb-1">
                     What textbook / gear are you offering?
@@ -482,7 +542,10 @@ export default function ExchangeMarketplacePage() {
                     required
                     placeholder="e.g. Higher Engineering Mathematics or Lab Kit"
                     value={myOfferedProductTitle}
-                    onChange={(e) => setMyOfferedProductTitle(e.target.value)}
+                    onChange={(e) => {
+                      setMyOfferedProductTitle(e.target.value);
+                      if (selectedOfferedProductId !== 'custom') setSelectedOfferedProductId('custom');
+                    }}
                     className="w-full p-2.5 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
                   />
                 </div>
@@ -535,6 +598,14 @@ export default function ExchangeMarketplacePage() {
             )}
           </div>
         </div>
+      )}
+
+      {chatProduct && (
+        <ChatModal
+          product={chatProduct}
+          isOpen={Boolean(chatProduct)}
+          onClose={() => setChatProduct(null)}
+        />
       )}
     </div>
   );

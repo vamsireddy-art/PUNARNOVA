@@ -32,7 +32,7 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group bg-surface rounded-2xl border border-border hover:border-accent-sage shadow-soft hover:shadow-card transition-all duration-200 flex flex-col overflow-hidden relative">
       {/* Consistent 4:3 Image Container */}
-      <div className="relative aspect-[4/3] bg-surface-secondary overflow-hidden border-b border-border">
+      <div className="relative aspect-[4/3] bg-surface-secondary overflow-hidden border-b border-border flex items-center justify-center p-1.5">
         <img
           src={
             product.images[0] ||
@@ -40,7 +40,7 @@ export function ProductCard({ product }: ProductCardProps) {
           }
           alt={product.title}
           loading="lazy"
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+          className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300 ease-out"
         />
 
         {/* Condition / Deal Badge */}
@@ -111,6 +111,9 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className="text-xs text-muted line-clamp-1">
             Condition: <span className="text-body font-medium">{product.condition}</span>
             {product.edition ? ` • ${product.edition}` : ''}
+            {product.status === 'available' && (product.stock ?? 1) > 1
+              ? ` • ${product.stock} in stock`
+              : ''}
           </p>
 
           <div className="flex items-center gap-1.5 pt-0.5 text-xs text-muted">

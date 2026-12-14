@@ -12,7 +12,7 @@ import { useAppStore } from '@/lib/store';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthRoute = pathname?.startsWith('/auth');
-  const { syncError, refreshStore } = useAppStore();
+  const { syncError, refreshStore, isInitialized } = useAppStore();
 
   if (isAuthRoute) {
     return (
@@ -46,7 +46,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
-          {children}
+          {!isInitialized ? (
+            <div className="max-w-4xl mx-auto py-16 text-center text-xs text-muted">
+              Loading...
+            </div>
+          ) : (
+            children
+          )}
         </main>
         <Footer />
       </div>

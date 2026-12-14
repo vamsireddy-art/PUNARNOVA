@@ -370,9 +370,15 @@ export async function fetchExchangesFromSupabase(
 
   return rows
     .map((ex) => {
-      const offered = productsById.get(ex.offered_product_id);
       const target = productsById.get(ex.target_product_id);
       if (!target) return null;
+      const rawNotes = typeof ex.proposal_notes === 'string' ? ex.proposal_notes : '';
+      const offeredMatch = rawNotes.match(/^\[Offered:\s*([^\]]+)\]\s*(.*)$/);
+      const customOfferedTitle = offeredMatch ? offeredMatch[1].trim() : null;
+      const offered =
+        ex.offered_product_id && ex.offered_product_id !== ex.target_product_id
+          ? productsById.get(ex.offered_product_id)
+          : undefined;
       const reqUser = usersById.get(ex.requester_id);
       const ownerUser = usersById.get(ex.owner_id);
       return {
@@ -380,7 +386,7 @@ export async function fetchExchangesFromSupabase(
         requesterId: ex.requester_id,
         requesterName: reqUser?.full_name || 'Student',
         requesterCampus: instById.get(reqUser?.institution_id)?.name || target.institutionName,
-        offeredProduct: offered || target,
+        offeredProduct: offered || (customOfferedTitle ? { ...target, title: customOfferedTitle } : target),
         targetProduct: target,
         ownerId: ex.owner_id,
         ownerName: ownerUser?.full_name || target.sellerName,

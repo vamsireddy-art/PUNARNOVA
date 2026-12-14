@@ -591,7 +591,7 @@ export default function CheckoutPage() {
                 <button
                   type="submit"
                   disabled={isProcessing}
-                  className="w-full py-3.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-heading hover:text-white font-black rounded-xl text-xs sm:text-sm transition shadow-soft flex items-center justify-center space-x-2"
+                  className="w-full py-3.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground font-black rounded-xl text-xs sm:text-sm transition shadow-soft flex items-center justify-center space-x-2"
                 >
                   {isProcessing ? (
                     <span>Processing Order...</span>

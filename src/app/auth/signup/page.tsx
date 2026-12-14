@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { BrandLogo } from '@/components/brand-logo';
 import { useRouter } from 'next/navigation';
 import { 
   Repeat, 
@@ -248,16 +248,9 @@ export default function SignUpPage() {
       <div className="max-w-xl w-full bg-surface rounded-2xl border border-border p-6 sm:p-8 shadow-elevated space-y-6 relative z-10">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex flex-col items-center group">
-            <div className="px-4 py-2 rounded-2xl overflow-hidden shadow-soft border border-border bg-[#06110A] mb-1 group-hover:scale-[1.02] transition">
-              <Image
-                src="/logo.png"
-                alt="PunarNova — Reuse More. Waste Less."
-                width={200}
-                height={60}
-                className="h-12 w-auto object-contain"
-                priority
-              />
+          <Link href="/" className="inline-flex flex-col items-center group mb-1">
+            <div className="group-hover:scale-[1.02] transition">
+              <BrandLogo size="lg" />
             </div>
           </Link>
           <h1 className="text-2xl font-bold font-heading text-heading">Create Student Account</h1>

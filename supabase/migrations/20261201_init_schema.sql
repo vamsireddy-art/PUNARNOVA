@@ -421,28 +421,34 @@ ALTER TABLE wishlists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE carts ENABLE ROW LEVEL SECURITY;
 
 -- Public can view available products and active categories
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
+DO $$ BEGIN
+  CREATE POLICY products_public_read ON products FOR SELECT USING (status = 'available' OR auth.uid() = seller_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Only verified sellers can insert new listings
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
+DO $$ BEGIN
+  CREATE POLICY products_seller_insert ON products FOR INSERT WITH CHECK (auth.uid() = seller_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Sellers can update their own products
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
+DO $$ BEGIN
+  CREATE POLICY products_seller_update ON products FOR UPDATE USING (auth.uid() = seller_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- STRICT PRIVACY: User verifications are NEVER publicly readable
 -- Only the user who uploaded the ID and admins can read verification records
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
+DO $$ BEGIN
+  CREATE POLICY user_verifications_private ON user_verifications FOR SELECT
+    USING (auth.uid() = user_id OR EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role IN ('admin', 'moderator')));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Conversations and messages accessible only to participants
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
-DO  BEGIN
-  CREATE POLICY ;
-EXCEPTION WHEN duplicate_object THEN NULL; END ;
+DO $$ BEGIN
+  CREATE POLICY conversations_participants_only ON conversations FOR SELECT
+    USING (auth.uid() = buyer_id OR auth.uid() = seller_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY messages_participants_only ON messages FOR SELECT
+    USING (EXISTS (SELECT 1 FROM conversations c WHERE c.id = conversation_id AND (c.buyer_id = auth.uid() OR c.seller_id = auth.uid())));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
